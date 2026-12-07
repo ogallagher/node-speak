@@ -77,10 +77,10 @@ BUILDTYPE_LOWER := $(shell echo $(BUILDTYPE) | tr '[:upper:]' '[:lower:]')
 EXEEXT := $(shell $(PYTHON) -c \
 		"import sys; print('.exe' if sys.platform == 'win32' else '')")
 
-NODE_EXE = node$(EXEEXT)
+NODE_EXE = nspeak$(EXEEXT)
 # Use $(PWD) so we can cd to anywhere before calling this
 NODE ?= "$(PWD)/$(NODE_EXE)"
-NODE_G_EXE = node_g$(EXEEXT)
+NODE_G_EXE = nspeak_g$(EXEEXT)
 NPM ?= ./deps/npm/bin/npm-cli.js
 
 # Flags for packaging.
@@ -107,7 +107,7 @@ available-node = \
 # BUILDTYPE=Debug builds both release and debug builds. If you want to compile
 # just the debug build, run `make -C out BUILDTYPE=Debug` instead.
 ifeq ($(BUILDTYPE),Release)
-all: $(NODE_EXE) ## Default target, builds node in out/Release/node.
+all: $(NODE_EXE) ## Default target, builds nspeak in out/Release/nspeak.
 else
 all: $(NODE_EXE) $(NODE_G_EXE)
 endif
@@ -502,8 +502,8 @@ benchmark/napi/.buildstamp: $(ADDONS_PREREQS) \
 .PHONY: clear-stalled
 clear-stalled:
 	$(info Clean up any leftover processes but don't error if found.)
-	ps awwx | grep Release/node | grep -v grep | cat
-	@PS_OUT=`ps awwx | grep Release/node | grep -v grep | awk '{print $$1}'`; \
+	ps awwx | grep Release/nspeak | grep -v grep | cat
+	@PS_OUT=`ps awwx | grep Release/nspeak | grep -v grep | awk '{print $$1}'`; \
 	if [ "$${PS_OUT}" ]; then \
 		echo $${PS_OUT} | xargs kill -9; \
 	fi
@@ -558,8 +558,8 @@ test-ci-js: | clear-stalled
 		--skip-tests=$(CI_SKIP_TESTS) \
 		$(TEST_CI_ARGS) $(CI_JS_SUITES)
 	$(info Clean up any leftover processes, error if found.)
-	ps awwx | grep Release/node | grep -v grep | cat
-	@PS_OUT=`ps awwx | grep Release/node | grep -v grep | awk '{print $$1}'`; \
+	ps awwx | grep Release/nspeak | grep -v grep | cat
+	@PS_OUT=`ps awwx | grep Release/nspeak | grep -v grep | awk '{print $$1}'`; \
 	if [ "$${PS_OUT}" ]; then \
 		echo $${PS_OUT} | xargs kill -9; exit 1; \
 	fi
@@ -574,8 +574,8 @@ test-ci: | clear-stalled bench-addons-build build-addons build-js-native-api-tes
 		$(TEST_CI_ARGS) $(CI_JS_SUITES) $(CI_NATIVE_SUITES) $(CI_DOC)
 	$(NODE) ./test/embedding/test-embedding.js
 	$(info Clean up any leftover processes, error if found.)
-	ps awwx | grep Release/node | grep -v grep | cat
-	@PS_OUT=`ps awwx | grep Release/node | grep -v grep | awk '{print $$1}'`; \
+	ps awwx | grep Release/nspeak | grep -v grep | cat
+	@PS_OUT=`ps awwx | grep Release/nspeak | grep -v grep | awk '{print $$1}'`; \
 	if [ "$${PS_OUT}" ]; then \
 		echo $${PS_OUT} | xargs kill -9; exit 1; \
 	fi
@@ -1131,9 +1131,9 @@ endif
 	$(MAKE) install V=$(V) DESTDIR=$(MACOSOUTDIR)/dist/node
 	SIGN="$(CODESIGN_CERT)" PKGDIR="$(MACOSOUTDIR)/dist/node/usr/local" sh \
 		tools/osx-codesign.sh
-	lipo $(MACOSOUTDIR)/dist/x64/node/usr/local/bin/node \
-		$(MACOSOUTDIR)/dist/node/usr/local/bin/node \
-		-output $(MACOSOUTDIR)/dist/node/usr/local/bin/node \
+	lipo $(MACOSOUTDIR)/dist/x64/node/usr/local/bin/nspeak \
+		$(MACOSOUTDIR)/dist/node/usr/local/bin/nspeak \
+		-output $(MACOSOUTDIR)/dist/node/usr/local/bin/nspeak \
 		-create
 	mkdir -p $(MACOSOUTDIR)/dist/npm/usr/local/lib/node_modules
 	mkdir -p $(MACOSOUTDIR)/pkgs

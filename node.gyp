@@ -515,6 +515,9 @@
     {
       'target_name': '<(node_core_target_name)',
       'type': 'executable',
+      # node-speak: the executable is nspeak. The target keeps Node's name,
+      # because the libnode link flags are derived from it.
+      'product_name': 'nspeak',
 
       'defines': [
         'NODE_ARCH="<(target_arch)"',

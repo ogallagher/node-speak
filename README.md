@@ -29,8 +29,10 @@ node-speak builds the same way as Node.js; see [BUILDING.md](BUILDING.md) for pr
 
 ```sh
 ./configure --ninja
-ninja -C out/Release node
+ninja -C out/Release nspeak
 ```
+
+The executable is `out/Release/nspeak`, so it can be installed alongside a stock `node`. Builds through `make` also link it at `./nspeak`.
 
 ## Testing
 

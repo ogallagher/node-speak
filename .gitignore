@@ -36,6 +36,8 @@
 /doc/api.xml
 /node
 /node_g
+/nspeak
+/nspeak_g
 /gon-config.json
 /*.exe
 /*.swp

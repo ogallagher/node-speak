@@ -962,13 +962,13 @@ class Context(object):
     if self.vm is not None:
       return self.vm
     if arch == 'none':
-      name = 'out/Debug/node' if mode == 'debug' else 'out/Release/node'
+      name = 'out/Debug/nspeak' if mode == 'debug' else 'out/Release/nspeak'
     else:
-      name = 'out/%s.%s/node' % (arch, mode)
+      name = 'out/%s.%s/nspeak' % (arch, mode)
 
     # Currently GYP does not support output_dir for MSVS.
     # http://code.google.com/p/gyp/issues/detail?id=40
-    # It will put the builds into Release/node.exe or Debug/node.exe
+    # It will put the builds into Release/nspeak.exe or Debug/nspeak.exe
     if utils.IsWindows():
       if not exists(name + '.exe'):
         name = name.replace('out/', '')

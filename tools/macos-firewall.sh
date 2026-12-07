@@ -13,9 +13,9 @@ OUTDIR="$TOOLSDIR/../out"
 # rules are simply appended. By using pwd we can get the full path
 # without '..' and things work as expected.
 OUTDIR="$(cd "$OUTDIR" && pwd)"
-NODE_RELEASE="$OUTDIR/Release/node"
-NODE_DEBUG="$OUTDIR/Debug/node"
-NODE_LINK="$ROOTDIR/node"
+NODE_RELEASE="$OUTDIR/Release/nspeak"
+NODE_DEBUG="$OUTDIR/Debug/nspeak"
+NODE_LINK="$ROOTDIR/nspeak"
 CCTEST_RELEASE="$OUTDIR/Release/cctest"
 CCTEST_DEBUG="$OUTDIR/Debug/cctest"
 OPENSSL_CLI_RELEASE="$OUTDIR/Release/openssl-cli"

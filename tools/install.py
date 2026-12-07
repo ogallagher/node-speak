@@ -150,7 +150,7 @@ def subdir_files(options, path, dest, action):
     action(options, files_in_path, subdir + os.path.sep)
 
 def files(options, action):
-  node_bin = 'node'
+  node_bin = 'nspeak'
   if options.is_win:
     node_bin += '.exe'
   action(options, [os.path.join(options.build_dir, node_bin)], os.path.join('bin', node_bin))

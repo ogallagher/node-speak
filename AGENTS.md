@@ -1,6 +1,6 @@
 This repository contains node-speak (nspeak), a Node.js runtime that runs jspeak (JavaScript with dialects).
 
-node-speak is a fork of Node.js; see the "Upstream" section of README.md for how upstream relates to this repo. Inherited identifiers such as the `node` binary name, `process.versions.node`, and `nodejs/node` URLs in code are code, not documentation; leave them unless asked to rename them.
+node-speak is a fork of Node.js; see the "Upstream" section of README.md for how upstream relates to this repo. The executable is `nspeak` (set by `product_name` in `node.gyp`). Inherited identifiers such as the `node` gyp target, `process.versions.node`, and `nodejs/node` URLs in code are code, not documentation; leave them unless asked to rename them.
 
 The source directories of interest are:
 
