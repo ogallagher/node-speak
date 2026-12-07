@@ -504,7 +504,7 @@ bool BuiltinLoader::CompileAllBuiltinsAndCopyCodeCache(
     std::vector<CodeCacheInfo>* out) {
   std::vector<std::string_view> ids = GetBuiltinIds();
   bool all_succeeded = true;
-  std::string v8_tools_prefix = "internal/deps/v8/tools/";
+  std::string v8_tools_prefix = "internal/deps/v8-speak/tools/";
   std::string primordial_prefix = "internal/per_context/";
   std::string bootstrap_prefix = "internal/bootstrap/";
   std::string main_prefix = "internal/main/";

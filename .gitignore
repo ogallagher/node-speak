@@ -83,6 +83,7 @@ _UpgradeReport_Files/
 # === Rules for other build artifacts ===
 /email.md
 /deps/v8-*
+!/deps/v8-speak/
 /deps/icu
 /deps/icu*.zip
 /deps/icu*.tgz
@@ -137,7 +138,7 @@ tools/*/*.i.tmp
 # These are not needed and causes issues for distro packagers.
 /deps/npm/node_modules/.bin/
 # Respect V8's .gitignore
-!deps/v8/**
+!deps/v8-speak/**
 # Ignore the libuv book
 /deps/uv/docs/code/
 /deps/uv/docs/src/guide/

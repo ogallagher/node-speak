@@ -56,7 +56,7 @@ if (!process.features.cached_builtins) {
 
   const wrong = [];
   for (const key of loadedModules) {
-    if (key.startsWith('internal/deps/v8/tools')) {
+    if (key.startsWith('internal/deps/v8-speak/tools')) {
       continue;
     }
     if (!compiledWithCache.has(key) &&

@@ -10,7 +10,7 @@ echo calling: tools\make-v8.sh
 sh tools\make-v8.sh
 if errorlevel 1 set ERROR_STATUS=1&goto test-v8-exit
 cd %~dp0
-cd deps\v8
+cd deps\v8-speak
 echo running 'python tools\dev\v8gen.py %test_args%'
 call python tools\dev\v8gen.py %test_args%
 if errorlevel 1 set ERROR_STATUS=1&goto test-v8-exit

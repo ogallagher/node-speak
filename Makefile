@@ -303,7 +303,7 @@ endif
 
 .PHONY: v8
 # Related CI job: node-test-commit-v8-linux
-# Rebuilds deps/v8 as a git tree, pulls its third-party dependencies, and
+# Rebuilds deps/v8-speak as a git tree, pulls its third-party dependencies, and
 # builds it.
 v8:
 	export PATH="$(NO_BIN_OVERRIDE_PATH)" && \
@@ -393,8 +393,8 @@ ADDONS_HEADERS_PREREQS := tools/install.py \
 	$(wildcard deps/openssl/openssl/include/openssl/*.h) \
 	$(wildcard deps/uv/include/*.h) \
 	$(wildcard deps/uv/include/*/*.h) \
-	$(wildcard deps/v8/include/*.h) \
-	$(wildcard deps/v8/include/*/*.h) \
+	$(wildcard deps/v8-speak/include/*.h) \
+	$(wildcard deps/v8-speak/include/*/*.h) \
 	deps/zlib/zconf.h deps/zlib/zlib.h \
 	src/node.h src/node_api.h src/js_native_api.h src/js_native_api_types.h \
 	src/node_api_types.h src/node_buffer.h src/node_object_wrap.h \
@@ -709,11 +709,11 @@ test-with-async-hooks:
 .PHONY: test-v8-benchmarks
 .PHONY: test-v8-intl
 .PHONY: test-v8-updates
-ifneq ("","$(wildcard deps/v8/tools/run-tests.py)")
+ifneq ("","$(wildcard deps/v8-speak/tools/run-tests.py)")
 # Related CI job: node-test-commit-v8-linux
 test-v8: v8  ## Runs the V8 test suite on deps/v8.
 	export PATH="$(NO_BIN_OVERRIDE_PATH)" && \
-		$(PYTHON) deps/v8/tools/run-tests.py --gn --arch=$(V8_ARCH) $(V8_TEST_OPTIONS) \
+		$(PYTHON) deps/v8-speak/tools/run-tests.py --gn --arch=$(V8_ARCH) $(V8_TEST_OPTIONS) \
 				mjsunit cctest debugger inspector message preparser \
 				$(TAP_V8)
 	$(call convert_to_junit,$(TAP_V8_JSON))
@@ -722,14 +722,14 @@ test-v8: v8  ## Runs the V8 test suite on deps/v8.
 
 test-v8-intl: v8
 	export PATH="$(NO_BIN_OVERRIDE_PATH)" && \
-		$(PYTHON) deps/v8/tools/run-tests.py --gn --arch=$(V8_ARCH) \
+		$(PYTHON) deps/v8-speak/tools/run-tests.py --gn --arch=$(V8_ARCH) \
 				intl \
 				$(TAP_V8_INTL)
 	$(call convert_to_junit,$(TAP_V8_INTL_JSON))
 
 test-v8-benchmarks: v8
 	export PATH="$(NO_BIN_OVERRIDE_PATH)" && \
-		$(PYTHON) deps/v8/tools/run-tests.py --gn --arch=$(V8_ARCH) \
+		$(PYTHON) deps/v8-speak/tools/run-tests.py --gn --arch=$(V8_ARCH) \
 				benchmarks \
 				$(TAP_V8_BENCHMARKS)
 	$(call convert_to_junit,$(TAP_V8_BENCHMARKS_JSON))
@@ -1197,9 +1197,9 @@ $(TARBALL): release-only doc-only
 	$(RM) -r $(TARNAME)/deps/uv/docs
 	$(RM) -r $(TARNAME)/deps/uv/samples
 	$(RM) -r $(TARNAME)/deps/uv/test
-	$(RM) -r $(TARNAME)/deps/v8/samples
-	$(RM) -r $(TARNAME)/deps/v8/tools/profviz
-	$(RM) -r $(TARNAME)/deps/v8/tools/run-tests.py
+	$(RM) -r $(TARNAME)/deps/v8-speak/samples
+	$(RM) -r $(TARNAME)/deps/v8-speak/tools/profviz
+	$(RM) -r $(TARNAME)/deps/v8-speak/tools/run-tests.py
 	$(RM) -r $(TARNAME)/doc/images # too big
 	$(RM) -r $(TARNAME)/test*.tap
 	$(RM) -r $(TARNAME)/tools/cpplint.py
@@ -1208,8 +1208,8 @@ $(TARBALL): release-only doc-only
 	$(RM) -r $(TARNAME)/tools/node_modules
 	$(RM) -r $(TARNAME)/tools/osx-*
 	$(RM) -r $(TARNAME)/tools/osx-pkg.pmdoc
-	find $(TARNAME)/deps/v8/test/* -type d ! -regex '.*/test/torque$$' | xargs $(RM) -r
-	find $(TARNAME)/deps/v8/test -type f ! -regex '.*/test/torque/.*' | xargs $(RM)
+	find $(TARNAME)/deps/v8-speak/test/* -type d ! -regex '.*/test/torque$$' | xargs $(RM) -r
+	find $(TARNAME)/deps/v8-speak/test -type f ! -regex '.*/test/torque/.*' | xargs $(RM)
 	find $(TARNAME)/deps/zlib/contrib/* -type d ! -regex '.*/contrib/optimizations$$' | xargs $(RM) -r
 	find $(TARNAME)/ -name ".eslint*" -maxdepth 2 | xargs $(RM)
 	find $(TARNAME)/ -type l | xargs $(RM)
@@ -1366,7 +1366,10 @@ else
 LINT_MD_NEWER = -newer tools/.mdlintstamp
 endif
 
-LINT_MD_TARGETS = doc src lib benchmark test tools/doc tools/icu $(wildcard *.md)
+# node-speak's own root docs don't follow Node's Markdown style (hard-wrapped lines).
+NSPEAK_MD_FILES = AGENTS.md CLAUDE.md CODE_OF_CONDUCT.md CONTRIBUTING.md README.md SECURITY.md
+LINT_MD_TARGETS = doc src lib benchmark test tools/doc tools/icu \
+	$(filter-out $(NSPEAK_MD_FILES),$(wildcard *.md))
 LINT_MD_FILES = $(shell $(FIND) $(LINT_MD_TARGETS) -type f \
 	! -path '*node_modules*' ! -path 'test/fixtures/*' -name '*.md' \
 	$(LINT_MD_NEWER))

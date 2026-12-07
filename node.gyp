@@ -41,17 +41,17 @@
       '<@(linked_module_files)',
     ],
     'deps_files': [
-      'deps/v8/tools/splaytree.mjs',
-      'deps/v8/tools/codemap.mjs',
-      'deps/v8/tools/consarray.mjs',
-      'deps/v8/tools/csvparser.mjs',
-      'deps/v8/tools/profile.mjs',
-      'deps/v8/tools/profile_view.mjs',
-      'deps/v8/tools/logreader.mjs',
-      'deps/v8/tools/arguments.mjs',
-      'deps/v8/tools/tickprocessor.mjs',
-      'deps/v8/tools/sourcemap.mjs',
-      'deps/v8/tools/tickprocessor-driver.mjs',
+      'deps/v8-speak/tools/splaytree.mjs',
+      'deps/v8-speak/tools/codemap.mjs',
+      'deps/v8-speak/tools/consarray.mjs',
+      'deps/v8-speak/tools/csvparser.mjs',
+      'deps/v8-speak/tools/profile.mjs',
+      'deps/v8-speak/tools/profile_view.mjs',
+      'deps/v8-speak/tools/logreader.mjs',
+      'deps/v8-speak/tools/arguments.mjs',
+      'deps/v8-speak/tools/tickprocessor.mjs',
+      'deps/v8-speak/tools/sourcemap.mjs',
+      'deps/v8-speak/tools/tickprocessor-driver.mjs',
       'deps/acorn/acorn/dist/acorn.js',
       'deps/acorn/acorn-walk/dist/walk.js',
       'deps/minimatch/index.js',
@@ -528,7 +528,7 @@
 
       'include_dirs': [
         'src',
-        'deps/v8/include',
+        'deps/v8-speak/include',
         'deps/postject'
       ],
 
@@ -841,7 +841,7 @@
       'sources': [
         '<@(node_sources)',
         # Dependency headers
-        'deps/v8/include/v8.h',
+        'deps/v8-speak/include/v8.h',
         'deps/postject/postject-api.h',
         # javascript files to make for an even more pleasant IDE experience
         '<@(library_files)',
@@ -1024,7 +1024,7 @@
       'include_dirs': [
         'src',
         'tools/msvs/genfiles',
-        'deps/v8/include',
+        'deps/v8-speak/include',
         'deps/cares/include',
         'deps/uv/include',
         'test/cctest',
@@ -1067,7 +1067,7 @@
       'include_dirs': [
         'src',
         'tools/msvs/genfiles',
-        'deps/v8/include',
+        'deps/v8-speak/include',
         'deps/cares/include',
         'deps/uv/include',
         'deps/uvwasi/include',
@@ -1112,7 +1112,7 @@
       'include_dirs': [
         'src',
         'tools/msvs/genfiles',
-        'deps/v8/include',
+        'deps/v8-speak/include',
         'deps/cares/include',
         'deps/uv/include',
         'deps/uvwasi/include',
@@ -1162,7 +1162,7 @@
       'include_dirs': [
         'src',
         'tools/msvs/genfiles',
-        'deps/v8/include',
+        'deps/v8-speak/include',
         'deps/cares/include',
         'deps/uv/include',
         'test/cctest',
@@ -1237,7 +1237,7 @@
         'src',
         'tools',
         'tools/msvs/genfiles',
-        'deps/v8/include',
+        'deps/v8-speak/include',
         'deps/cares/include',
         'deps/uv/include',
         'test/embedding',
@@ -1349,7 +1349,7 @@
       'include_dirs': [
         'src',
         'tools/msvs/genfiles',
-        'deps/v8/include',
+        'deps/v8-speak/include',
         'deps/cares/include',
         'deps/uv/include',
       ],
@@ -1410,7 +1410,7 @@
           'dependencies': ['<(node_lib_target_name)'],
           'include_dirs': [
             'src',
-            'deps/v8/include',
+            'deps/v8-speak/include',
           ],
           'sources': [
             '<@(library_files)',

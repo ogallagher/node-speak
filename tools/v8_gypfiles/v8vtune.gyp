@@ -4,7 +4,7 @@
 
 {
   'variables': {
-    'V8_ROOT': '../../deps/v8',
+    'V8_ROOT': '../../deps/v8-speak',
     'v8_code': 1,
   },
   'includes': ['toolchain.gypi', 'features.gypi'],

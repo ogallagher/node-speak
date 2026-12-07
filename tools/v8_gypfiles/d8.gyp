@@ -4,7 +4,7 @@
 
 {
   'variables': {
-    'V8_ROOT': '../../deps/v8',
+    'V8_ROOT': '../../deps/v8-speak',
     'v8_code': 1,
     # Enable support for Intel VTune. Supported on ia32/x64 only
     'v8_enable_vtunejit%': 0,

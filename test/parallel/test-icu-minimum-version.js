@@ -12,7 +12,7 @@ const srcRoot = path.join(__dirname, '..', '..');
 const icuVersionsFile = path.join(srcRoot, 'tools', 'icu', 'icu_versions.json');
 const { minimum_icu: minimumICU } = require(icuVersionsFile);
 const v8SrcFile = path.join(srcRoot,
-                            'deps', 'v8', 'src', 'objects', 'intl-objects.h');
+                            'deps', 'v8-speak', 'src', 'objects', 'intl-objects.h');
 const v8Src = readFileSync(v8SrcFile, { encoding: 'utf8' });
 const v8MinimumICU = v8Src.match(/#define\s+V8_MINIMUM_ICU_VERSION\s+(\d+)/)[1];
 assert.ok(minimumICU >= Number(v8MinimumICU),

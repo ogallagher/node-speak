@@ -7,7 +7,7 @@ V8_BUILD_OPTIONS=$2
 
 EXTRA_V8_OPTS="v8_enable_static_roots=false v8_enable_seeded_array_index_hash=true v8_use_default_hasher_secret=false"
 
-cd deps/v8 || exit
+cd deps/v8-speak || exit
 find . -type d -name .git -print0 | xargs -0 rm -rf
 ../../tools/v8/fetch_deps.py .
 
