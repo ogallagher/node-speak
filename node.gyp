@@ -256,6 +256,7 @@
       'src/node_sea.h',
       'src/node_shadow_realm.h',
       'src/node_snapshotable.h',
+      'src/node_speak.h',
       'src/node_snapshot_builder.h',
       'src/node_sockaddr.h',
       'src/node_sockaddr-inl.h',

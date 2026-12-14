@@ -33,6 +33,7 @@
 #include "src/objects/megadom-handler.h"
 #include "src/objects/property-descriptor.h"
 #include "src/objects/prototype.h"
+#include "src/parsing/source-dialect-view.h"
 #include "src/runtime/runtime.h"
 #include "src/tracing/trace-event.h"
 #include "src/tracing/tracing-category-observer.h"
@@ -485,6 +486,20 @@ MaybeHandle<Object> LoadIC::Load(Handle<Object> object, Handle<Name> name,
     }
   }
 
+  // A load or `in` of a core name from an object that holds a key that can
+  // collide with it in some source dialect throws if the key collides in the
+  // caller's dialect, and is never cached: the generic load and has stubs
+  // send accesses to such objects back here or to the runtime. Global loads
+  // are checked in LoadGlobalIC::Load.
+  if (!IsLoadGlobalIC()) {
+    Maybe<bool> cacheable = SourceDialectCheckAccess(isolate(), object, name);
+    if (cacheable.IsNothing()) return MaybeHandle<Object>();
+    if (!cacheable.FromJust() && use_ic) {
+      if (state() != MEGAMORPHIC) ConfigureVectorState(MEGAMORPHIC, name);
+      use_ic = false;
+    }
+  }
+
   if (it.IsFound() || !ShouldThrowReferenceError()) {
     // Update inline cache and stub cache.
     if (use_ic) {
@@ -520,6 +535,10 @@ MaybeHandle<Object> LoadIC::Load(Handle<Object> object, Handle<Name> name,
 MaybeHandle<Object> LoadGlobalIC::Load(Handle<Name> name,
                                        bool update_feedback) {
   Handle<JSGlobalObject> global = isolate()->global_object();
+  // A global core name throws where a global binding holds the key that
+  // collides with it in the caller's dialect. Adding such a key invalidates
+  // the core name's property cell, so cached loads miss and come back here.
+  MAYBE_RETURN_NULL(SourceDialectCheckGlobal(isolate(), name));
 
   if (name->IsString()) {
     // Look up in script context table.
@@ -1623,6 +1642,8 @@ bool StoreIC::LookupForWrite(LookupIterator* it, Handle<Object> value,
 MaybeHandle<Object> StoreGlobalIC::Store(Handle<Name> name,
                                          Handle<Object> value) {
   DCHECK(name->IsString());
+  // See LoadGlobalIC::Load.
+  MAYBE_RETURN_NULL(SourceDialectCheckGlobal(isolate(), name));
 
   // Look up in script context table.
   Handle<String> str_name = Handle<String>::cast(name);
@@ -1802,6 +1823,18 @@ MaybeHandle<Object> StoreIC::Store(Handle<Object> object, Handle<Name> name,
     // IC handling of private fields/symbols stores on JSProxy is not
     // supported.
     if (object->IsJSProxy()) {
+      use_ic = false;
+    }
+  }
+
+  // A store to a core name is checked as loads are (see LoadIC::Load).
+  // Definitions never collide, and global stores are checked in
+  // StoreGlobalIC::Store.
+  if (!IsAnyDefineOwn() && !IsStoreGlobalIC()) {
+    Maybe<bool> cacheable = SourceDialectCheckAccess(isolate(), object, name);
+    if (cacheable.IsNothing()) return MaybeHandle<Object>();
+    if (!cacheable.FromJust() && use_ic) {
+      if (state() != MEGAMORPHIC) ConfigureVectorState(MEGAMORPHIC, name);
       use_ic = false;
     }
   }
@@ -2683,6 +2716,12 @@ RUNTIME_FUNCTION(Runtime_LoadNoFeedbackIC_Miss) {
 
   Handle<FeedbackVector> vector = Handle<FeedbackVector>();
   FeedbackSlot vector_slot = FeedbackSlot::Invalid();
+  // Global loads without feedback come here, not through LoadGlobalIC::Load,
+  // which checks them.
+  if (IsLoadGlobalICKind(kind)) {
+    MAYBE_RETURN(SourceDialectCheckGlobal(isolate, key),
+                 ReadOnlyRoots(isolate).exception());
+  }
   // This function is only called after looking up in the ScriptContextTable so
   // it is safe to call LoadIC::Load for global loads as well.
   LoadIC ic(isolate, vector, vector_slot, kind);

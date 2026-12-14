@@ -74,6 +74,7 @@
 #include "src/objects/oddball.h"
 #include "src/objects/property-cell.h"
 #include "src/objects/property-descriptor.h"
+#include "src/parsing/source-dialect-view.h"
 #include "src/objects/property.h"
 #include "src/objects/prototype-info.h"
 #include "src/objects/prototype.h"
@@ -2805,6 +2806,7 @@ void JSObject::SetNormalizedProperty(Handle<JSObject> object, Handle<Name> name,
       dictionary =
           GlobalDictionary::Add(isolate, dictionary, name, cell, details);
       global_obj->set_global_dictionary(*dictionary, kReleaseStore);
+      SourceDialectNoteGlobalKey(isolate, global_obj, name);
     } else {
       PropertyCell::PrepareForAndSetValue(isolate, dictionary, entry, value,
                                           details);
@@ -2834,6 +2836,9 @@ void JSObject::SetNormalizedProperty(Handle<JSObject> object, Handle<Name> name,
         dictionary =
             NameDictionary::Add(isolate, dictionary, name, value, details);
         object->SetProperties(*dictionary);
+        if (SourceDialectIsCollidableKey(isolate, object, name)) {
+          SourceDialectNoteCollidableKey(isolate, object);
+        }
       } else {
         PropertyDetails original_details = dictionary->DetailsAt(entry);
         int enumeration_index = original_details.dictionary_index();
@@ -3819,6 +3824,12 @@ void JSObject::MigrateSlowToFast(Handle<JSObject> object,
   Isolate* isolate = object->GetIsolate();
   Factory* factory = isolate->factory();
 
+  // Objects that hold keys that can collide between source dialects stay in
+  // dictionary mode; see SourceDialectCheckAccess.
+  if constexpr (!V8_ENABLE_SWISS_NAME_DICTIONARY_BOOL) {
+    if (object->property_dictionary().may_have_dialect_collisions()) return;
+  }
+
   Handle<NameDictionary> dictionary;
   Handle<SwissNameDictionary> swiss_dictionary;
   int number_of_elements;
@@ -4319,7 +4330,9 @@ MaybeHandle<Object> JSObject::ReadFromOptionsBag(Handle<Object> options,
                                                  Isolate* isolate) {
   if (options->IsJSReceiver()) {
     Handle<JSReceiver> js_options = Handle<JSReceiver>::cast(options);
-    return JSObject::GetProperty(isolate, js_options, option_name);
+    return JSObject::GetProperty(
+        isolate, js_options,
+        SourceDialectOptionKey(isolate, js_options, option_name));
   }
   return MaybeHandle<Object>(isolate->factory()->undefined_value());
 }

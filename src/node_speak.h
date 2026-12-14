@@ -1,0 +1,45 @@
+#ifndef SRC_NODE_SPEAK_H_
+#define SRC_NODE_SPEAK_H_
+
+#if defined(NODE_WANT_INTERNALS) && NODE_WANT_INTERNALS
+
+#include "util.h"
+#include "v8.h"
+
+namespace node {
+namespace speak {
+
+// node-speak's own JavaScript (the lib/ builtins, and sources it generates
+// such as the require(esm) facade) is written in js-eng. V8's
+// --source-dialect flag sets the dialect of user JavaScript that has no
+// sourceDialect magic comment; compiling node-speak's own JavaScript with
+// js-eng as the default keeps that flag from changing how it parses.
+inline v8::Local<v8::String> InternalSourceDialect(v8::Isolate* isolate) {
+  return FIXED_ONE_BYTE_STRING(isolate, "js-eng");
+}
+
+// The origin for compiling node-speak's own JavaScript: a shared cross origin
+// script or module named |resource_name|, in InternalSourceDialect().
+inline v8::ScriptOrigin InternalScriptOrigin(v8::Isolate* isolate,
+                                             v8::Local<v8::Value> resource_name,
+                                             bool is_module = false) {
+  return v8::ScriptOrigin(isolate,
+                          resource_name,
+                          0,                       // line offset
+                          0,                       // column offset
+                          true,                    // is shared cross origin
+                          -1,                      // script id
+                          v8::Local<v8::Value>(),  // source map URL
+                          false,                   // is opaque
+                          false,                   // is WASM
+                          is_module,
+                          v8::Local<v8::Data>(),  // host defined options
+                          InternalSourceDialect(isolate));
+}
+
+}  // namespace speak
+}  // namespace node
+
+#endif  // defined(NODE_WANT_INTERNALS) && NODE_WANT_INTERNALS
+
+#endif  // SRC_NODE_SPEAK_H_

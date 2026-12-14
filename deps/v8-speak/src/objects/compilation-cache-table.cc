@@ -7,6 +7,7 @@
 #include "src/codegen/script-details.h"
 #include "src/common/assert-scope.h"
 #include "src/objects/compilation-cache-table-inl.h"
+#include "src/parsing/source-dialect.h"
 
 namespace v8 {
 namespace internal {
@@ -189,14 +190,20 @@ class EvalCacheKey : public HashTableKey {
   int position_;
 };
 
-// RegExpKey carries the source and flags of a regular expression as key.
+// RegExpKey carries the source, flags and source dialect of a regular
+// expression as key. The dialect gives named capture groups their keys, so
+// regexps compiled for different dialects do not share data, except atom
+// data, which has no captures. The hash does not include the dialect, since
+// atom data does not record it.
 class RegExpKey : public HashTableKey {
  public:
-  RegExpKey(Handle<String> string, JSRegExp::Flags flags)
+  RegExpKey(Handle<String> string, JSRegExp::Flags flags,
+            SourceDialect source_dialect)
       : HashTableKey(
             CompilationCacheShape::RegExpHash(*string, Smi::FromInt(flags))),
         string_(string),
-        flags_(Smi::FromInt(flags)) {}
+        flags_(Smi::FromInt(flags)),
+        source_dialect_(source_dialect) {}
 
   // Rather than storing the key in the hash table, a pointer to the
   // stored value is stored where the key should be.  IsMatch then
@@ -204,12 +211,21 @@ class RegExpKey : public HashTableKey {
   // a key to a key.
   bool IsMatch(Object obj) override {
     FixedArray val = FixedArray::cast(obj);
-    return string_->Equals(String::cast(val.get(JSRegExp::kSourceIndex))) &&
-           (flags_ == val.get(JSRegExp::kFlagsIndex));
+    if (!string_->Equals(String::cast(val.get(JSRegExp::kSourceIndex))) ||
+        flags_ != val.get(JSRegExp::kFlagsIndex)) {
+      return false;
+    }
+    JSRegExp::Type type = static_cast<JSRegExp::Type>(
+        Smi::ToInt(val.get(JSRegExp::kTagIndex)));
+    return !JSRegExp::TypeSupportsCaptures(type) ||
+           JSRegExp::SourceDialectField::decode(Smi::ToInt(
+               val.get(JSRegExp::kIrregexpSourceDialectIndex))) ==
+               source_dialect_;
   }
 
   Handle<String> string_;
   Smi flags_;
+  SourceDialect source_dialect_;
 };
 
 // CodeKey carries the SharedFunctionInfo key associated with a
@@ -246,6 +262,13 @@ Smi ScriptHash(String source, MaybeHandle<Object> maybe_name, int line_offset,
 // when reporting errors, etc.
 bool ScriptCacheKey::MatchesOrigin(Script script) {
   DisallowGarbageCollection no_gc;
+
+  // Was user JavaScript compiled with the same default dialect? It decides
+  // how source without a sourceDialect magic comment parses.
+  if (script.IsUserJavaScript() &&
+      default_source_dialect_ != script.default_source_dialect()) {
+    return false;
+  }
 
   // If the script name isn't set, the boilerplate script should have
   // an undefined name to have the same origin.
@@ -293,15 +316,17 @@ bool ScriptCacheKey::MatchesOrigin(Script script) {
 ScriptCacheKey::ScriptCacheKey(Handle<String> source,
                                const ScriptDetails* script_details,
                                Isolate* isolate)
-    : ScriptCacheKey(source, script_details->name_obj,
-                     script_details->line_offset, script_details->column_offset,
-                     script_details->origin_options,
-                     script_details->host_defined_options, isolate) {}
+    : ScriptCacheKey(
+          source, script_details->name_obj, script_details->line_offset,
+          script_details->column_offset, script_details->origin_options,
+          script_details->host_defined_options,
+          SourceDialectOrDefault(script_details->source_dialect), isolate) {}
 
 ScriptCacheKey::ScriptCacheKey(Handle<String> source, MaybeHandle<Object> name,
                                int line_offset, int column_offset,
                                v8::ScriptOriginOptions origin_options,
                                MaybeHandle<Object> host_defined_options,
+                               SourceDialect default_source_dialect,
                                Isolate* isolate)
     : HashTableKey(static_cast<uint32_t>(ScriptHash(*source, name, line_offset,
                                                     column_offset,
@@ -313,6 +338,7 @@ ScriptCacheKey::ScriptCacheKey(Handle<String> source, MaybeHandle<Object> name,
       column_offset_(column_offset),
       origin_options_(origin_options),
       host_defined_options_(host_defined_options),
+      default_source_dialect_(default_source_dialect),
       isolate_(isolate) {
   DCHECK(Smi::IsValid(static_cast<int>(Hash())));
 }
@@ -427,11 +453,11 @@ InfoCellPair CompilationCacheTable::LookupEval(
   return InfoCellPair(isolate, SharedFunctionInfo::cast(obj), feedback_cell);
 }
 
-Handle<Object> CompilationCacheTable::LookupRegExp(Handle<String> src,
-                                                   JSRegExp::Flags flags) {
+Handle<Object> CompilationCacheTable::LookupRegExp(
+    Handle<String> src, JSRegExp::Flags flags, SourceDialect source_dialect) {
   Isolate* isolate = GetIsolate();
   DisallowGarbageCollection no_gc;
-  RegExpKey key(src, flags);
+  RegExpKey key(src, flags, source_dialect);
   InternalIndex entry = FindEntry(isolate, &key);
   if (entry.is_not_found()) return isolate->factory()->undefined_value();
   return Handle<Object>(PrimaryValueAt(entry), isolate);
@@ -473,7 +499,8 @@ Handle<CompilationCacheTable> CompilationCacheTable::PutScript(
                                           isolate);
   ScriptCacheKey key(src, script_name, script->line_offset(),
                      script->column_offset(), script->origin_options(),
-                     host_defined_options, isolate);
+                     host_defined_options, script->default_source_dialect(),
+                     isolate);
   Handle<Object> k = key.AsHandle(isolate, value);
 
   // Check whether there is already a matching entry. If so, we must overwrite
@@ -542,8 +569,9 @@ Handle<CompilationCacheTable> CompilationCacheTable::PutEval(
 
 Handle<CompilationCacheTable> CompilationCacheTable::PutRegExp(
     Isolate* isolate, Handle<CompilationCacheTable> cache, Handle<String> src,
-    JSRegExp::Flags flags, Handle<FixedArray> value) {
-  RegExpKey key(src, flags);
+    JSRegExp::Flags flags, SourceDialect source_dialect,
+    Handle<FixedArray> value) {
+  RegExpKey key(src, flags, source_dialect);
   cache = EnsureCapacity(isolate, cache);
   InternalIndex entry = cache->FindInsertionEntry(isolate, key.Hash());
   // We store the value in the key slot, and compare the search key

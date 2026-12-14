@@ -94,6 +94,7 @@
 #include "src/objects/source-text-module-inl.h"
 #include "src/objects/string-set-inl.h"
 #include "src/objects/visitors.h"
+#include "src/parsing/source-dialect-view.h"
 #include "src/profiler/heap-profiler.h"
 #include "src/profiler/tracing-cpu-profiler.h"
 #include "src/regexp/regexp-stack.h"
@@ -5168,11 +5169,16 @@ MaybeHandle<FixedArray> Isolate::GetImportAssertionsFromArgument(
 
   Handle<JSReceiver> import_assertions_argument_receiver =
       Handle<JSReceiver>::cast(import_assertions_argument);
+  // The options and the assertions are read in the source dialect of the
+  // code that called import(), as static import attributes are: the keys
+  // that the host reads by their canonical names are in its spelling.
+  SourceDialect source_dialect = SourceDialectOfCaller(this);
 
   Handle<Object> import_assertions_object;
 
   if (v8_flags.harmony_import_attributes) {
-    Handle<Name> with_key = factory()->with_string();
+    Handle<Name> with_key = SourceDialectOptionKey(
+        this, import_assertions_argument_receiver, factory()->with_string());
     if (!JSReceiver::GetProperty(this, import_assertions_argument_receiver,
                                  with_key)
              .ToHandle(&import_assertions_object)) {
@@ -5185,7 +5191,8 @@ MaybeHandle<FixedArray> Isolate::GetImportAssertionsFromArgument(
   if (v8_flags.harmony_import_assertions &&
       (!v8_flags.harmony_import_attributes ||
        import_assertions_object->IsUndefined())) {
-    Handle<Name> assert_key = factory()->assert_string();
+    Handle<Name> assert_key = SourceDialectOptionKey(
+        this, import_assertions_argument_receiver, factory()->assert_string());
     if (!JSReceiver::GetProperty(this, import_assertions_argument_receiver,
                                  assert_key)
              .ToHandle(&import_assertions_object)) {
@@ -5254,8 +5261,9 @@ MaybeHandle<FixedArray> Isolate::GetImportAssertionsFromArgument(
       has_non_string_attribute = true;
     }
 
-    import_assertions_array->set((i * kAssertionEntrySizeForDynamicImport),
-                                 *assertion_key);
+    import_assertions_array->set(
+        (i * kAssertionEntrySizeForDynamicImport),
+        *SourceDialectToKey(this, source_dialect, assertion_key));
     import_assertions_array->set((i * kAssertionEntrySizeForDynamicImport) + 1,
                                  *assertion_value);
   }

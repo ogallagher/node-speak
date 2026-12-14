@@ -17,6 +17,7 @@ namespace internal {
 enum class PseudoKeywordName : uint8_t {
   kArguments,
   kAs,
+  kAssert,
   kConstructor,
   kEval,
   kFrom,
@@ -24,9 +25,11 @@ enum class PseudoKeywordName : uint8_t {
   kOf,
   kProto,
   kTarget,
+  kUseAsm,
+  kUseStrict,
 };
 
-constexpr size_t kPseudoKeywordNameCount = 9;
+constexpr size_t kPseudoKeywordNameCount = 12;
 
 class JsEngPseudoKeywordNameMap {
  public:
@@ -36,6 +39,8 @@ class JsEngPseudoKeywordNameMap {
         return "arguments";
       case PseudoKeywordName::kAs:
         return "as";
+      case PseudoKeywordName::kAssert:
+        return "assert";
       case PseudoKeywordName::kConstructor:
         return "constructor";
       case PseudoKeywordName::kEval:
@@ -50,6 +55,10 @@ class JsEngPseudoKeywordNameMap {
         return "__proto__";
       case PseudoKeywordName::kTarget:
         return "target";
+      case PseudoKeywordName::kUseAsm:
+        return "use asm";
+      case PseudoKeywordName::kUseStrict:
+        return "use strict";
     }
     UNREACHABLE();
   }
@@ -63,6 +72,8 @@ class JsSpaPseudoKeywordNameMap {
         return "argumentos";
       case PseudoKeywordName::kAs:
         return "como";
+      case PseudoKeywordName::kAssert:
+        return "afirma";
       case PseudoKeywordName::kConstructor:
         return "constructor";
       case PseudoKeywordName::kEval:
@@ -77,6 +88,10 @@ class JsSpaPseudoKeywordNameMap {
         return "__proto__";
       case PseudoKeywordName::kTarget:
         return "dest";
+      case PseudoKeywordName::kUseAsm:
+        return "usa asm";
+      case PseudoKeywordName::kUseStrict:
+        return "usa estricto";
     }
     UNREACHABLE();
   }

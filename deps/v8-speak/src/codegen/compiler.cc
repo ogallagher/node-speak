@@ -60,6 +60,7 @@
 #include "src/parsing/parsing.h"
 #include "src/parsing/pending-compilation-error-handler.h"
 #include "src/parsing/scanner-character-streams.h"
+#include "src/parsing/source-dialect-view.h"
 #include "src/snapshot/code-serializer.h"
 #include "src/utils/ostreams.h"
 #include "src/zone/zone-list-inl.h"  // crbug.com/v8/8816
@@ -1381,6 +1382,7 @@ void FinalizeUnoptimizedCompilation(
     const UnoptimizedCompileState* compile_state,
     const FinalizeUnoptimizedCompilationDataList&
         finalize_unoptimized_compilation_data_list) {
+  SourceDialectNoteScript(isolate, *script);
   if (compile_state->pending_error_handler()->has_pending_warnings()) {
     compile_state->pending_error_handler()->ReportWarnings(isolate, script);
   }
@@ -2343,11 +2345,11 @@ void BackgroundDeserializeTask::MergeWithExistingScript() {
 }
 
 MaybeHandle<SharedFunctionInfo> BackgroundDeserializeTask::Finish(
-    Isolate* isolate, Handle<String> source,
-    ScriptOriginOptions origin_options) {
+    Isolate* isolate, Handle<String> source, ScriptOriginOptions origin_options,
+    SourceDialect default_source_dialect) {
   return CodeSerializer::FinishOffThreadDeserialize(
       isolate, std::move(off_thread_data_), &cached_data_, source,
-      origin_options, &background_merge_task_);
+      origin_options, default_source_dialect, &background_merge_task_);
 }
 
 // ----------------------------------------------------------------------------
@@ -2757,6 +2759,31 @@ MaybeHandle<SharedFunctionInfo> Compiler::CompileForLiveEdit(
                                        isolate, &is_compiled_scope);
 }
 
+namespace {
+
+bool IsUserJavaScriptScript(Object script) {
+  return script.IsScript() && Script::cast(script).IsUserJavaScript();
+}
+
+}  // namespace
+
+// static
+SourceDialect Compiler::DynamicCodeSourceDialect(
+    Isolate* isolate, Handle<SharedFunctionInfo> outer_info) {
+  if (IsUserJavaScriptScript(outer_info->script())) {
+    return ScriptSourceDialect(Script::cast(outer_info->script()));
+  }
+  DebuggableStackFrameIterator it(isolate);
+  if (!it.done() && it.is_javascript()) {
+    FrameSummary summary = it.GetTopValidFrame();
+    Handle<Object> script = summary.script();
+    if (IsUserJavaScriptScript(*script)) {
+      return ScriptSourceDialect(Script::cast(*script));
+    }
+  }
+  return DefaultSourceDialect();
+}
+
 // static
 MaybeHandle<JSFunction> Compiler::GetFunctionFromEval(
     Handle<String> source, Handle<SharedFunctionInfo> outer_info,
@@ -2781,9 +2808,18 @@ MaybeHandle<JSFunction> Compiler::GetFunctionFromEval(
     DCHECK_EQ(eval_scope_position, 0);
     eval_scope_position = -parameters_end_pos;
   }
+  SourceDialect source_dialect = DynamicCodeSourceDialect(isolate, outer_info);
+  // The eval cache is keyed by |outer_info|, which fixes the dialect only
+  // when it belongs to user JavaScript. Otherwise the dialect comes from the
+  // calling frame, so only compiles in the default dialect are cached.
+  bool use_eval_cache = IsUserJavaScriptScript(outer_info->script()) ||
+                        source_dialect == DefaultSourceDialect();
   CompilationCache* compilation_cache = isolate->compilation_cache();
-  InfoCellPair eval_result = compilation_cache->LookupEval(
-      source, outer_info, context, language_mode, eval_scope_position);
+  InfoCellPair eval_result;
+  if (use_eval_cache) {
+    eval_result = compilation_cache->LookupEval(
+        source, outer_info, context, language_mode, eval_scope_position);
+  }
   Handle<FeedbackCell> feedback_cell;
   if (eval_result.has_feedback_cell()) {
     feedback_cell = handle(eval_result.feedback_cell(), isolate);
@@ -2804,6 +2840,7 @@ MaybeHandle<JSFunction> Compiler::GetFunctionFromEval(
         v8_flags.lazy_eval);
     flags.set_is_eval(true);
     flags.set_parsing_while_debugging(parsing_while_debugging);
+    flags.set_source_dialect(source_dialect);
     DCHECK(!flags.is_module());
     flags.set_parse_restriction(restriction);
 
@@ -2844,7 +2881,7 @@ MaybeHandle<JSFunction> Compiler::GetFunctionFromEval(
              .ToHandle(&shared_info)) {
       return MaybeHandle<JSFunction>();
     }
-    allow_eval_cache = parse_info.allow_eval_cache();
+    allow_eval_cache = use_eval_cache && parse_info.allow_eval_cache();
   }
 
   // If caller is strict mode, the result must be in strict mode as well.
@@ -3346,8 +3383,10 @@ bool CanBackgroundCompile(const ScriptDetails& script_details,
                           NativesFlag natives) {
   // TODO(leszeks): Remove the module check once background compilation of
   // modules is supported.
+  // The stress thread's task can't take a dialect from |script_details|.
   return !script_details.origin_options.IsModule() && !extension &&
          script_details.repl_mode == REPLMode::kNo &&
+         !script_details.source_dialect.has_value() &&
          (compile_options == ScriptCompiler::kNoCompileOptions ||
           compile_options == ScriptCompiler::kProduceCompileHints) &&
          natives == NOT_NATIVES_CODE;
@@ -3487,8 +3526,9 @@ MaybeHandle<SharedFunctionInfo> GetSharedFunctionInfoForScriptImpl(
                    "V8.CompileDeserialize");
       if (deserialize_task) {
         // If there's a cache consume task, finish it.
-        maybe_result = deserialize_task->Finish(isolate, source,
-                                                script_details.origin_options);
+        maybe_result = deserialize_task->Finish(
+            isolate, source, script_details.origin_options,
+            SourceDialectOrDefault(script_details.source_dialect));
         // It is possible at this point that there is a Script object for this
         // script in the compilation cache (held in the variable maybe_script),
         // which does not match maybe_result->script(). This could happen any of
@@ -3510,6 +3550,7 @@ MaybeHandle<SharedFunctionInfo> GetSharedFunctionInfoForScriptImpl(
       } else {
         maybe_result = CodeSerializer::Deserialize(
             isolate, cached_data, source, script_details.origin_options,
+            SourceDialectOrDefault(script_details.source_dialect),
             maybe_script);
       }
 
@@ -3549,9 +3590,16 @@ MaybeHandle<SharedFunctionInfo> GetSharedFunctionInfoForScriptImpl(
               v8_flags.lazy);
 
       flags.set_is_eager(compile_options == ScriptCompiler::kEagerCompile);
+      if (natives == NOT_NATIVES_CODE &&
+          script_details.source_dialect.has_value()) {
+        flags.set_source_dialect(*script_details.source_dialect);
+      }
 
       if (Handle<Script> script; maybe_script.ToHandle(&script)) {
         flags.set_script_id(script->id());
+        DCHECK_IMPLIES(
+            natives == NOT_NATIVES_CODE && script->IsUserJavaScript(),
+            script->default_source_dialect() == flags.source_dialect());
       }
 
       maybe_result = CompileScriptOnMainThread(
@@ -3665,8 +3713,9 @@ MaybeHandle<JSFunction> Compiler::GetWrappedFunction(
     RCS_SCOPE(isolate, RuntimeCallCounterId::kCompileDeserialize);
     TRACE_EVENT0(TRACE_DISABLED_BY_DEFAULT("v8.compile"),
                  "V8.CompileDeserialize");
-    maybe_result = CodeSerializer::Deserialize(isolate, cached_data, source,
-                                               script_details.origin_options);
+    maybe_result = CodeSerializer::Deserialize(
+        isolate, cached_data, source, script_details.origin_options,
+        SourceDialectOrDefault(script_details.source_dialect));
     if (maybe_result.is_null()) {
       // Deserializer failed. Fall through to compile.
       compile_timer.set_consuming_code_cache_failed();
@@ -3682,6 +3731,9 @@ MaybeHandle<JSFunction> Compiler::GetWrappedFunction(
         ScriptType::kClassic, v8_flags.lazy);
     flags.set_is_eval(true);  // Use an eval scope as declaration scope.
     flags.set_function_syntax_kind(FunctionSyntaxKind::kWrapped);
+    if (script_details.source_dialect.has_value()) {
+      flags.set_source_dialect(*script_details.source_dialect);
+    }
     // TODO(delphick): Remove this and instead make the wrapped and wrapper
     // functions fully non-lazy instead thus preventing source positions from
     // being omitted.

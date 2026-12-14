@@ -32,6 +32,8 @@
 #include "src/objects/ordered-hash-table-inl.h"
 #include "src/objects/property-cell.h"
 #include "src/objects/property-descriptor-object.h"
+#include "src/parsing/source-dialect-view.h"
+#include "src/parsing/source-dialect.h"
 #include "src/roots/roots.h"
 
 namespace v8 {
@@ -6541,6 +6543,126 @@ TNode<BoolT> CodeStubAssembler::IsNoElementsProtectorCellInvalid() {
   TNode<PropertyCell> cell = NoElementsProtectorConstant();
   TNode<Object> cell_value = LoadObjectField(cell, PropertyCell::kValueOffset);
   return TaggedEqual(cell_value, invalid);
+}
+
+TNode<BoolT> CodeStubAssembler::IsJsEngOnlyProtectorCellInvalid() {
+  TNode<Smi> invalid = SmiConstant(Protectors::kProtectorInvalid);
+  TNode<PropertyCell> cell = JsEngOnlyProtectorConstant();
+  TNode<Object> cell_value = LoadObjectField(cell, PropertyCell::kValueOffset);
+  return TaggedEqual(cell_value, invalid);
+}
+
+TNode<Smi> CodeStubAssembler::CallerSourceDialect(TNode<Context> context) {
+  TVARIABLE(Smi, result,
+            SmiConstant(static_cast<int>(SourceDialect::kJsEng)));
+  Label done(this), find(this, Label::kDeferred);
+  Branch(IsJsEngOnlyProtectorCellInvalid(), &find, &done);
+  BIND(&find);
+  result = CAST(CallRuntime(Runtime::kSourceDialectOfCaller, context));
+  Goto(&done);
+  BIND(&done);
+  return result.value();
+}
+
+TNode<Name> CodeStubAssembler::SourceDialectKeyOn(TNode<Context> context,
+                                                  TNode<Object> receiver,
+                                                  TNode<Name> key,
+                                                  TNode<Smi> source_dialect) {
+  TVARIABLE(Name, result, key);
+  Label done(this), resolve(this, Label::kDeferred);
+  GotoIf(TaggedEqual(source_dialect,
+                     SmiConstant(static_cast<int>(SourceDialect::kJsEng))),
+         &done);
+  Branch(IsString(key), &resolve, &done);
+  BIND(&resolve);
+  // The key is not used by a property access with feedback.
+  result = CAST(CallBuiltin(Builtin::kSourceDialectKey, context, receiver, key,
+                            source_dialect, SmiConstant(-1)));
+  Goto(&done);
+  BIND(&done);
+  return result.value();
+}
+
+TNode<Name> CodeStubAssembler::SourceDialectCallerKey(TNode<Context> context,
+                                                      TNode<Object> receiver,
+                                                      TNode<Name> key,
+                                                      bool own) {
+  // The caller's dialect is js-eng while the protector is intact; otherwise
+  // the runtime finds it, resolves the key and checks it.
+  TVARIABLE(Name, result, key);
+  Label done(this), runtime(this, Label::kDeferred);
+  Branch(IsJsEngOnlyProtectorCellInvalid(), &runtime, &done);
+  BIND(&runtime);
+  SourceDialectAccess access =
+      own ? SourceDialectAccess::kOwn : SourceDialectAccess::kChain;
+  result = CAST(CallRuntime(Runtime::kSourceDialectCheckedCallerKey, context,
+                            receiver, key,
+                            SmiConstant(static_cast<int>(access))));
+  Goto(&done);
+  BIND(&done);
+  return result.value();
+}
+
+TNode<Object> CodeStubAssembler::SourceDialectPropertyKeyOn(
+    TNode<Context> context, TNode<Object> receiver, TNode<Object> key,
+    TNode<Smi> source_dialect) {
+  TVARIABLE(Object, result, key);
+  Label done(this), resolve(this, Label::kDeferred);
+  Branch(TaggedEqual(source_dialect,
+                     SmiConstant(static_cast<int>(SourceDialect::kJsEng))),
+         &done, &resolve);
+  BIND(&resolve);
+  TNode<Name> name = CAST(CallBuiltin(Builtin::kToName, context, key));
+  result = SourceDialectKeyOn(context, receiver, name, source_dialect);
+  Goto(&done);
+  BIND(&done);
+  return result.value();
+}
+
+TNode<Name> CodeStubAssembler::SourceDialectOptionKey(
+    TNode<Context> context, TNode<Object> options, TNode<String> canonical) {
+  TVARIABLE(Name, result, canonical);
+  Label done(this), resolve(this, Label::kDeferred);
+  Branch(IsJsEngOnlyProtectorCellInvalid(), &resolve, &done);
+  BIND(&resolve);
+  result =
+      CAST(CallRuntime(Runtime::kSourceDialectOptionKey, context, options,
+                       canonical));
+  Goto(&done);
+  BIND(&done);
+  return result.value();
+}
+
+TNode<Name> CodeStubAssembler::ArrayLikeLengthKey(TNode<Context> context,
+                                                  TNode<Object> object) {
+  TVARIABLE(Name, result, LengthStringConstant());
+  Label done(this), resolve(this, Label::kDeferred);
+  GotoIfNot(IsJsEngOnlyProtectorCellInvalid(), &done);
+  // An array's length is its own, engine-defined property, so every
+  // dialect's spelling of length stands for it.
+  GotoIf(TaggedIsSmi(object), &resolve);
+  Branch(IsJSArray(CAST(object)), &done, &resolve);
+  BIND(&resolve);
+  result = SourceDialectOptionKey(context, object, LengthStringConstant());
+  Goto(&done);
+  BIND(&done);
+  return result.value();
+}
+
+TNode<Object> CodeStubAssembler::SourceDialectCallbackKey(
+    TNode<Context> context, TNode<Object> callback, TNode<Object> holder,
+    TNode<Object> key) {
+  TVARIABLE(Object, result, key);
+  Label done(this), convert(this, Label::kDeferred);
+  GotoIfNot(IsJsEngOnlyProtectorCellInvalid(), &done);
+  GotoIf(TaggedIsSmi(key), &done);
+  Branch(IsString(CAST(key)), &convert, &done);
+  BIND(&convert);
+  result = CallRuntime(Runtime::kSourceDialectCallbackKey, context, callback,
+                       holder, key);
+  Goto(&done);
+  BIND(&done);
+  return result.value();
 }
 
 TNode<BoolT> CodeStubAssembler::IsMegaDOMProtectorCellInvalid() {
@@ -14289,6 +14411,23 @@ void CodeStubAssembler::BranchIfSameNumberValue(TNode<Float64T> lhs_value,
   }
 }
 
+void CodeStubAssembler::GotoIfSourceDialectCollidable(
+    TNode<HeapObject> object, TNode<Map> map, TNode<Int32T> instance_type,
+    Label* if_collidable) {
+  if constexpr (!V8_ENABLE_SWISS_NAME_DICTIONARY_BOOL) {
+    Label done(this);
+    GotoIfNot(IsDictionaryMap(map), &done);
+    GotoIfNot(IsJSObjectInstanceType(instance_type), &done);
+    GotoIf(InstanceTypeEqual(instance_type, JS_GLOBAL_OBJECT_TYPE), &done);
+    TNode<NameDictionary> properties =
+        CAST(LoadSlowProperties(CAST(object)));
+    Branch(IsSetSmi(GetNameDictionaryFlags(properties),
+                    NameDictionary::MayHaveDialectCollisionsBit::kMask),
+           if_collidable, &done);
+    BIND(&done);
+  }
+}
+
 TNode<Oddball> CodeStubAssembler::HasProperty(TNode<Context> context,
                                               TNode<Object> object,
                                               TNode<Object> key,
@@ -14297,10 +14436,16 @@ TNode<Oddball> CodeStubAssembler::HasProperty(TNode<Context> context,
       return_false(this), end(this), if_proxy(this, Label::kDeferred);
 
   CodeStubAssembler::LookupPropertyInHolder lookup_property_in_holder =
-      [this, &return_true](
+      [this, &return_true, mode](
           TNode<HeapObject> receiver, TNode<HeapObject> holder,
           TNode<Map> holder_map, TNode<Int32T> holder_instance_type,
           TNode<Name> unique_name, Label* next_holder, Label* if_bailout) {
+        // The runtime checks `in` on objects that may hold keys that
+        // collide between source dialects.
+        if (mode == kHasProperty) {
+          GotoIfSourceDialectCollidable(holder, holder_map,
+                                        holder_instance_type, if_bailout);
+        }
         TryHasOwnProperty(holder, holder_map, holder_instance_type, unique_name,
                           &return_true, next_holder, if_bailout);
       };
@@ -16072,7 +16217,7 @@ TNode<JSArray> CodeStubAssembler::ArrayCreate(TNode<Context> context,
 void CodeStubAssembler::SetPropertyLength(TNode<Context> context,
                                           TNode<Object> array,
                                           TNode<Number> length) {
-  SetPropertyStrict(context, array, CodeStubAssembler::LengthStringConstant(),
+  SetPropertyStrict(context, array, ArrayLikeLengthKey(context, array),
                     length);
 }
 

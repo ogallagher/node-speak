@@ -544,44 +544,117 @@ class V8_EXPORT_PRIVATE Parser : public NON_EXPORTED_BASE(ParserBase<Parser>) {
                        const AstRawString* prefix = nullptr);
 
   // Helper functions for recursive descent.
-  // The canonical spelling of "eval" is an alias of the dialect spelling, see
-  // CanonicalizeIdentifier.
+  // IsEval and IsArguments compare canonical names: binding names have gone
+  // through ViewBindingName.
   V8_INLINE bool IsEval(const AstRawString* identifier) const {
-    if (identifier == ast_value_factory()->eval_string()) return true;
-    return scanner()->source_dialect() != SourceDialect::kJsEng &&
-           IdentifierEqualsDialectName(identifier, PseudoKeywordName::kEval);
+    return identifier == ast_value_factory()->eval_string();
   }
 
   V8_INLINE bool IsAsync(const AstRawString* identifier) const {
     return identifier == ast_value_factory()->async_string();
   }
 
-  // The canonical spelling of "arguments" is an alias of the dialect spelling,
-  // see CanonicalizeIdentifier.
   V8_INLINE bool IsArguments(const AstRawString* identifier) const {
-    if (identifier == ast_value_factory()->arguments_string()) return true;
-    return scanner()->source_dialect() != SourceDialect::kJsEng &&
-           IdentifierEqualsDialectName(identifier,
-                                       PseudoKeywordName::kArguments);
+    return identifier == ast_value_factory()->arguments_string();
   }
 
-  // The dialect spellings of "arguments" and "eval" are aliases of the
-  // canonical names, so that the arguments object binding is shared with code
-  // in other dialects, such as direct eval code, and so that a dialect eval
-  // call resolves to the eval function and keeps direct eval semantics.
-  V8_INLINE const AstRawString* CanonicalizeIdentifier(
-      const AstRawString* identifier) const {
+  // Module export names are property keys of namespace objects: as written,
+  // except "default" and language protocol names, which are core on every
+  // object (a namespace with a "then" export is a thenable).
+  static constexpr uint8_t kModuleExportNameCategories =
+      kCoreIdentifierModule | kCoreIdentifierProtocol;
+
+  // See ParserBase::DialectBindingName.
+  V8_INLINE const AstRawString* ViewBindingName(
+      const AstRawString* identifier) {
+    return DialectBindingName(identifier);
+  }
+
+  // See ParserBase::DialectPropertyKey.
+  V8_INLINE const AstRawString* ViewPropertyName(
+      const AstRawString* identifier, uint8_t categories) const {
+    return DialectPropertyKey(identifier, categories);
+  }
+
+  // Whether the property key |key_name|, made from the property name |name|
+  // as written, is a dialect name: no static rule converted it (|key_name| is
+  // |name|) and it is a vocabulary word.
+  V8_INLINE bool IsDialectNameKey(const AstRawString* name,
+                                  const AstRawString* key_name) const {
+    return key_name == name && IsDialectName(name);
+  }
+
+  // Marks |key|, made from the property name |name| as written, as a dialect
+  // name if IsDialectNameKey.
+  V8_INLINE void MarkDialectName(Expression* key, const AstRawString* name,
+                                 const AstRawString* key_name) {
+    if (IsDialectNameKey(name, key_name)) {
+      key->AsLiteral()->set_is_dialect_name();
+    }
+  }
+
+  // Applies the property key view to a constant string key, as in o["valor"]
+  // and "valor" in o: language protocol names convert, and other vocabulary
+  // words are dialect names. Other keys are left to the generated code.
+  V8_INLINE Expression* ViewConstantKey(Expression* key) {
     if (V8_LIKELY(scanner()->source_dialect() == SourceDialect::kJsEng)) {
-      return identifier;
+      return key;
     }
-    if (IdentifierEqualsDialectName(identifier,
-                                    PseudoKeywordName::kArguments)) {
-      return ast_value_factory()->arguments_string();
+    Literal* literal = key->AsLiteral();
+    if (literal == nullptr || !literal->IsString()) return key;
+    const AstRawString* name = literal->AsRawString();
+    const AstRawString* viewed =
+        DialectPropertyKey(name, kCoreIdentifierProtocol);
+    if (viewed != name) {
+      return factory()->NewStringLiteral(viewed, key->position());
     }
-    if (IdentifierEqualsDialectName(identifier, PseudoKeywordName::kEval)) {
-      return ast_value_factory()->eval_string();
+    MarkDialectName(literal, name, viewed);
+    return key;
+  }
+
+  // Applies the property key view to a computed key that is a constant
+  // string, as in {['valor']: 1}, {['longitud']: l} = a and
+  // clase { ['pega']() {} }: as for the key written without brackets,
+  // |categories| convert, and other vocabulary words are dialect names, which
+  // the generated code resolves like keys computed at runtime.
+  // Sets |*written| to the name as written of a key that is a dialect name,
+  // which names its function.
+  V8_INLINE Expression* ViewComputedKey(Expression* key, uint8_t categories,
+                                        const AstRawString** written) {
+    if (V8_LIKELY(scanner()->source_dialect() == SourceDialect::kJsEng)) {
+      return key;
     }
-    return identifier;
+    Literal* literal = key->AsLiteral();
+    if (literal == nullptr || !literal->IsString()) return key;
+    const AstRawString* name = literal->AsRawString();
+    const AstRawString* viewed = DialectPropertyKey(name, categories);
+    if (viewed != name) {
+      return factory()->NewStringLiteral(viewed, key->position());
+    }
+    if (IsDialectNameKey(name, viewed)) {
+      literal->set_is_dialect_name();
+      *written = name;
+    }
+    return key;
+  }
+
+  // Returns the name as written of the identifier just parsed, in dialect
+  // code, where its binding name may differ; see SetFunctionNameAsWritten.
+  V8_INLINE const AstRawString* WrittenIdentifier() {
+    if (V8_LIKELY(scanner()->source_dialect() == SourceDialect::kJsEng) ||
+        has_error()) {
+      return nullptr;
+    }
+    return GetIdentifier();
+  }
+
+  // Names a function by its name as written, when its binding name differs
+  // (js-spa "funcion argumentos() {}" binds "arguments").
+  V8_INLINE void SetFunctionNameAsWritten(FunctionLiteral* function,
+                                          const AstRawString* name,
+                                          const AstRawString* written) {
+    if (written == nullptr || written == name || function == nullptr) return;
+    function->set_raw_name(ast_value_factory()->NewConsString(written));
   }
 
   V8_INLINE bool IsEvalOrArguments(const AstRawString* identifier) const {
@@ -855,7 +928,6 @@ class V8_EXPORT_PRIVATE Parser : public NON_EXPORTED_BASE(ParserBase<Parser>) {
   V8_INLINE VariableProxy* ExpressionFromIdentifier(
       const AstRawString* name, int start_position,
       InferName infer = InferName::kYes) {
-    name = CanonicalizeIdentifier(name);
     if (infer == InferName::kYes) {
       fni_.PushVariableName(name);
     }

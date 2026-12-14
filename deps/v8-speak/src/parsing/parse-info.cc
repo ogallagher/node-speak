@@ -92,6 +92,11 @@ UnoptimizedCompileFlags UnoptimizedCompileFlags::ForToplevelCompile(
   UnoptimizedCompileFlags flags(isolate, isolate->GetNextScriptId());
   flags.SetFlagsForToplevelCompile(is_user_javascript, language_mode, repl_mode,
                                    type, lazy);
+  // Fresh top-level compiles of user JavaScript default to the dialect that
+  // --source-dialect selects; a sourceDialect magic comment overrides it.
+  // Reparses from a Script (ForScriptCompile) keep the Script's own dialect.
+  flags.set_source_dialect(is_user_javascript ? DefaultSourceDialect()
+                                              : SourceDialect::kJsEng);
 
   LOG(isolate, ScriptEvent(ScriptEventType::kReserveId, flags.script_id()));
   return flags;
@@ -151,21 +156,25 @@ void UnoptimizedCompileFlags::SetFlagsForFunctionFromScript(Script script) {
 
   set_is_eval(script.compilation_type() == Script::COMPILATION_TYPE_EVAL);
   set_is_module(script.origin_options().IsModule());
-  Object source_dialect = script.source_dialect();
-  if (source_dialect.IsString()) {
-    String source_dialect_string = String::cast(source_dialect);
-    if (source_dialect_string.IsOneByteEqualTo(base::CStrVector("js-spa"))) {
-      set_source_dialect(SourceDialect::kJsSpa);
-    } else {
-      set_source_dialect(SourceDialect::kJsEng);
-    }
-  } else {
-    set_source_dialect(SourceDialect::kJsEng);
-  }
+  set_source_dialect(ScriptSourceDialect(script));
   DCHECK_IMPLIES(is_eval(), !is_module());
 
   set_block_coverage_enabled(block_coverage_enabled() &&
                              script.IsUserJavaScript());
+}
+
+SourceDialect ScriptSourceDialect(Script script) {
+  Object name = script.source_dialect();
+  if (name.IsString()) {
+    String name_string = String::cast(name);
+    for (SourceDialect source_dialect : kSourceDialects) {
+      if (name_string.IsOneByteEqualTo(
+              base::CStrVector(SourceDialectName(source_dialect)))) {
+        return source_dialect;
+      }
+    }
+  }
+  return SourceDialect::kJsEng;
 }
 
 ReusableUnoptimizedCompileState::ReusableUnoptimizedCompileState(
@@ -221,6 +230,7 @@ ParseInfo::ParseInfo(const UnoptimizedCompileFlags flags,
       contains_asm_module_(false),
 #endif  // V8_ENABLE_WEBASSEMBLY
       language_mode_(flags.outer_language_mode()),
+      source_dialect_(flags.source_dialect()),
       is_background_compilation_(false),
       is_streaming_compilation_(false) {
   if (flags.block_coverage_enabled()) {
@@ -278,6 +288,9 @@ Handle<Script> ParseInfo::CreateScript(
   }
   raw_script.set_origin_options(origin_options);
   raw_script.set_is_repl_mode(flags().is_repl_mode());
+  // The scanner may still switch dialects for a magic comment; the Script
+  // records the default it started from.
+  raw_script.set_default_source_dialect(flags().source_dialect());
 
   DCHECK_EQ(is_wrapped_as_function(), !maybe_wrapped_arguments.is_null());
   if (is_wrapped_as_function()) {

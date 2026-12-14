@@ -26,12 +26,12 @@ assertEquals(20, veinte);
 
 // Dialect spelling of `import.meta`, eagerly and lazily compiled.
 assertEquals('object', tipode importa.meta);
-assertTrue(importa.meta.url.endsWith('modules-pseudokeywords-spa.mjs'));
-funcion leeMeta() {
+assertMatches(/modules-pseudokeywords-spa\.mjs$/, importa.meta.url);
+función leeMeta() {
   devuelve importa.meta;
 }
 assertEquals(importa.meta, leeMeta());
-assertTrue(obtenMeta().url.endsWith('modules-skip-pseudokeywords-spa.mjs'));
+assertMatches(/modules-skip-pseudokeywords-spa\.mjs$/, obtenMeta().url);
 assertNotEquals(importa.meta, obtenMeta());
 
 // Outside their grammar positions, the dialect spellings stay identifiers.
@@ -52,6 +52,7 @@ por (const especificador de [
   './modules-skip-pseudokeywords-spa-import-as-error.mjs',
   './modules-skip-pseudokeywords-spa-export-as-error.mjs',
   './modules-skip-pseudokeywords-spa-meta-escape-error.mjs',
+  './modules-skip-pseudokeywords-spa-assert-error.mjs',
 ]) {
   sea error;
   prueba {
@@ -59,5 +60,5 @@ por (const especificador de [
   } atrapa (e) {
     error = e;
   }
-  assertInstanceof(error, SyntaxError);
+  assertInstanceof(error, ErrorSintaxis);
 }

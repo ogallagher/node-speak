@@ -1167,24 +1167,45 @@ class PreParser : public ParserBase<PreParser> {
     return DialectNameEquals(identifier, name);
   }
 
-  // See Parser::CanonicalizeIdentifier.
-  V8_INLINE PreParserIdentifier
-  CanonicalizeIdentifier(const PreParserIdentifier& identifier) const {
-    if (V8_LIKELY(scanner()->source_dialect() == SourceDialect::kJsEng)) {
-      return identifier;
-    }
-    if (IdentifierEqualsDialectName(identifier,
-                                    PseudoKeywordName::kArguments)) {
-      PreParserIdentifier result = identifier;
-      result.string_ = ast_value_factory()->arguments_string();
-      return result;
-    }
-    if (IdentifierEqualsDialectName(identifier, PseudoKeywordName::kEval)) {
-      PreParserIdentifier result = identifier;
-      result.string_ = ast_value_factory()->eval_string();
-      return result;
-    }
-    return identifier;
+  // See ParserBase::DialectBindingName.
+  PreParserIdentifier ViewBindingName(const PreParserIdentifier& identifier);
+
+  // See ParserBase::DialectPropertyKey. The preparser does not internalize
+  // every property name; names without a string are left as they are.
+  PreParserIdentifier ViewPropertyName(const PreParserIdentifier& identifier,
+                                       uint8_t categories) const;
+
+  V8_INLINE PreParserExpression
+  ViewConstantKey(const PreParserExpression& key) const {
+    return key;
+  }
+
+  V8_INLINE PreParserExpression
+  ViewComputedKey(const PreParserExpression& key, uint8_t categories,
+                  PreParserIdentifier* written) const {
+    return key;
+  }
+
+  // See Parser::IsDialectNameKey. Names without a string are not dialect
+  // names; the parser gives every property name a string.
+  V8_INLINE bool IsDialectNameKey(const PreParserIdentifier& name,
+                                  const PreParserIdentifier& key_name) const {
+    return name.string_ != nullptr && key_name.string_ == name.string_ &&
+           IsDialectName(name.string_);
+  }
+
+  // Dialect names matter only to the generated code.
+  V8_INLINE void MarkDialectName(const PreParserExpression& key,
+                                 const PreParserIdentifier& name,
+                                 const PreParserIdentifier& key_name) const {}
+
+  // Function names are not observable in preparsed code.
+  V8_INLINE PreParserIdentifier WrittenIdentifier() const {
+    return PreParserIdentifier::Default();
+  }
+  V8_INLINE void SetFunctionNameAsWritten(const PreParserExpression& function,
+                                          const PreParserIdentifier& name,
+                                          const PreParserIdentifier& written) {
   }
 
   V8_INLINE PreParserStatement DeclareFunction(
@@ -1607,9 +1628,8 @@ class PreParser : public ParserBase<PreParser> {
   PreParserExpression ExpressionFromIdentifier(
       const PreParserIdentifier& identifier, int start_position,
       InferName infer = InferName::kYes) {
-    PreParserIdentifier name = CanonicalizeIdentifier(identifier);
-    expression_scope()->NewVariable(name.string_, start_position);
-    return PreParserExpression::FromIdentifier(name);
+    expression_scope()->NewVariable(identifier.string_, start_position);
+    return PreParserExpression::FromIdentifier(identifier);
   }
 
   V8_INLINE void DeclareIdentifier(const PreParserIdentifier& name,

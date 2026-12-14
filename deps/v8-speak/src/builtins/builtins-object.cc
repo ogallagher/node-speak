@@ -6,11 +6,13 @@
 #include "src/builtins/builtins.h"
 #include "src/common/message-template.h"
 #include "src/execution/isolate.h"
+#include "src/execution/protectors-inl.h"
 #include "src/heap/heap-inl.h"  // For ToBoolean. TODO(jkummerow): Drop.
 #include "src/objects/keys.h"
 #include "src/objects/lookup.h"
 #include "src/objects/objects-inl.h"
 #include "src/objects/property-descriptor.h"
+#include "src/parsing/source-dialect-view.h"
 
 namespace v8 {
 namespace internal {
@@ -27,6 +29,12 @@ BUILTIN(ObjectPrototypePropertyIsEnumerable) {
       isolate, name, Object::ToName(isolate, args.atOrUndefined(isolate, 1)));
   ASSIGN_RETURN_FAILURE_ON_EXCEPTION(
       isolate, object, Object::ToObject(isolate, args.receiver()));
+  Handle<Object> key;
+  ASSIGN_RETURN_FAILURE_ON_EXCEPTION(
+      isolate, key,
+      SourceDialectCheckedCallerKey(isolate, object, name,
+                                    SourceDialectAccess::kOwn));
+  name = Handle<Name>::cast(key);
   Maybe<PropertyAttributes> maybe =
       JSReceiver::GetOwnPropertyAttributes(object, name);
   if (maybe.IsNothing()) return ReadOnlyRoots(isolate).exception();
@@ -53,6 +61,14 @@ BUILTIN(ObjectDefineProperty) {
   Handle<Object> key = args.at(2);
   Handle<Object> attributes = args.at(3);
 
+  // The key as the calling code means it on |target|. DefineProperty throws
+  // for other targets before converting the key.
+  SourceDialect source_dialect = SourceDialectOfCaller(isolate);
+  if (source_dialect != SourceDialect::kJsEng && target->IsJSReceiver()) {
+    ASSIGN_RETURN_FAILURE_ON_EXCEPTION(isolate, key,
+                                       Object::ToPropertyKey(isolate, key));
+    key = SourceDialectResolveKey(isolate, target, key, source_dialect);
+  }
   return JSReceiver::DefineProperty(isolate, target, key, attributes);
 }
 
@@ -87,6 +103,7 @@ Object ObjectDefineAccessor(Isolate* isolate, Handle<Object> object,
   // 4. Let key be ? ToPropertyKey(P).
   ASSIGN_RETURN_FAILURE_ON_EXCEPTION(isolate, name,
                                      Object::ToPropertyKey(isolate, name));
+  name = SourceDialectCallerKey(isolate, receiver, name);
   // 5. Perform ? DefinePropertyOrThrow(O, key, desc).
   // To preserve legacy behavior, we ignore errors silently rather than
   // throwing an exception.
@@ -170,6 +187,24 @@ Object ObjectLookupAccessor(Isolate* isolate, Handle<Object> object,
   return ReadOnlyRoots(isolate).undefined_value();
 }
 
+// ObjectLookupAccessor, with |key| as the calling code means it on |object|,
+// which must not collide there.
+Object ObjectLookupAccessorFromCaller(Isolate* isolate, Handle<Object> object,
+                                      Handle<Object> key,
+                                      AccessorComponent component) {
+  if (!Protectors::IsJsEngOnlyIntact(isolate)) {
+    ASSIGN_RETURN_FAILURE_ON_EXCEPTION(isolate, object,
+                                       Object::ToObject(isolate, object));
+    ASSIGN_RETURN_FAILURE_ON_EXCEPTION(isolate, key,
+                                       Object::ToPropertyKey(isolate, key));
+    ASSIGN_RETURN_FAILURE_ON_EXCEPTION(
+        isolate, key,
+        SourceDialectCheckedCallerKey(isolate, object, key,
+                                      SourceDialectAccess::kChain));
+  }
+  return ObjectLookupAccessor(isolate, object, key, component);
+}
+
 }  // namespace
 
 // ES6 B.2.2.2 a.k.a.
@@ -198,7 +233,7 @@ BUILTIN(ObjectLookupGetter) {
   HandleScope scope(isolate);
   Handle<Object> object = args.at(0);
   Handle<Object> name = args.at(1);
-  return ObjectLookupAccessor(isolate, object, name, ACCESSOR_GETTER);
+  return ObjectLookupAccessorFromCaller(isolate, object, name, ACCESSOR_GETTER);
 }
 
 // ES6 B.2.2.5 a.k.a.
@@ -207,7 +242,7 @@ BUILTIN(ObjectLookupSetter) {
   HandleScope scope(isolate);
   Handle<Object> object = args.at(0);
   Handle<Object> name = args.at(1);
-  return ObjectLookupAccessor(isolate, object, name, ACCESSOR_SETTER);
+  return ObjectLookupAccessorFromCaller(isolate, object, name, ACCESSOR_SETTER);
 }
 
 // ES6 section 19.1.2.5 Object.freeze ( O )
@@ -335,6 +370,7 @@ BUILTIN(ObjectGetOwnPropertyDescriptors) {
 
   Handle<JSObject> descriptors =
       isolate->factory()->NewJSObject(isolate->object_function());
+  SourceDialect source_dialect = SourceDialectOfCaller(isolate);
 
   for (int i = 0; i < keys->length(); ++i) {
     Handle<Name> key = Handle<Name>::cast(FixedArray::get(*keys, i, isolate));
@@ -346,8 +382,21 @@ BUILTIN(ObjectGetOwnPropertyDescriptors) {
     if (!did_get_descriptor.FromJust()) continue;
     Handle<Object> from_descriptor = descriptor.ToObject(isolate);
 
+    // The calling code reads the descriptor under the name it sees the key
+    // by on |receiver|.
+    Handle<Name> descriptors_key = key;
+    if (source_dialect != SourceDialect::kJsEng ||
+        !Protectors::IsJsEngOnlyIntact(isolate)) {
+      Handle<Object> name;
+      ASSIGN_RETURN_FAILURE_ON_EXCEPTION(
+          isolate, name,
+          SourceDialectKeyName(isolate, receiver, key, source_dialect));
+      descriptors_key = Handle<Name>::cast(
+          SourceDialectResolveKey(isolate, descriptors, name, source_dialect));
+    }
     Maybe<bool> success = JSReceiver::CreateDataProperty(
-        isolate, descriptors, key, from_descriptor, Just(kDontThrow));
+        isolate, descriptors, descriptors_key, from_descriptor,
+        Just(kDontThrow));
     CHECK(success.FromJust());
   }
 

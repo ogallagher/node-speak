@@ -40,10 +40,28 @@ broken();
 `);
 
 assertDialectSyntaxError('js-spa', `
-funcion broken() { if (true) { devuelve 7; } else { devuelve 0; } }
+función broken() { if (true) { devuelve 7; } else { devuelve 0; } }
 broken();
 `);
 
 assertDialectSyntaxError('js-unknown', `
 0;
+`);
+
+// Dynamic code without a magic comment inherits its caller's dialect.
+assertDialectResult(4, 'js-spa', `
+función directEval() { devuelve eval('función f() { devuelve 4; } f();'); }
+directEval();
+`);
+assertDialectResult(4, 'js-spa', `
+(0, eval)('función f() { devuelve 4; } f();');
+`);
+assertDialectResult(5, 'js-spa', `
+Función('a', 'devuelve a + 1;')(4);
+`);
+assertMatches(/^función anonymous\(/, evalWithDialect('js-spa', `
+Función('devuelve 5;').aCadena();
+`));
+assertDialectSyntaxError('js-spa', `
+eval('function f() { return 4; } f();');
 `);

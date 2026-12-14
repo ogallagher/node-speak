@@ -172,6 +172,26 @@ void Heap::SetRootScriptList(Object value) {
   roots_table()[RootIndex::kScriptList] = value.ptr();
 }
 
+void Heap::SetSourceDialectViewTables(FixedArray tables) {
+  roots_table()[RootIndex::kSourceDialectViewTables] = tables.ptr();
+}
+
+void Heap::SetSourceDialectKeyCache(FixedArray cache) {
+  // Compiler threads read the cache; see SourceDialectLookupKeyCache.
+  roots_table().slot(RootIndex::kSourceDialectKeyCache).Release_Store(cache);
+}
+
+void Heap::SetSourceDialectRetiredTransitionCell(Cell cell) {
+  // Compiler threads read the cell; see SourceDialectIsRetiredTransition.
+  roots_table()
+      .slot(RootIndex::kSourceDialectRetiredTransitionCell)
+      .Release_Store(cell);
+}
+
+void Heap::SetSourceDialectResultSymbol(Symbol symbol) {
+  roots_table()[RootIndex::kSourceDialectResultSymbol] = symbol.ptr();
+}
+
 void Heap::SetMessageListeners(TemplateList value) {
   roots_table()[RootIndex::kMessageListeners] = value.ptr();
 }

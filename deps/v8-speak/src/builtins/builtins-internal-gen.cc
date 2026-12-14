@@ -18,6 +18,7 @@
 #include "src/objects/debug-objects.h"
 #include "src/objects/scope-info.h"
 #include "src/objects/shared-function-info.h"
+#include "src/parsing/source-dialect-view.h"
 #include "src/runtime/runtime.h"
 
 namespace v8 {
@@ -870,6 +871,10 @@ TF_BUILTIN(DeleteProperty, DeletePropertyBaseAssembler) {
 
     BIND(&dictionary);
     {
+      // The runtime checks deletes from objects that may hold keys that
+      // collide between source dialects.
+      GotoIfSourceDialectCollidable(CAST(receiver), receiver_map,
+                                    instance_type, &slow);
       InvalidateValidityCellIfPrototype(receiver_map);
 
       TNode<PropertyDictionary> properties =
@@ -1073,6 +1078,105 @@ TF_BUILTIN(CopyDataPropertiesWithExcludedProperties,
   arguments.PopAndReturn(CallBuiltin(
       Builtin::kCopyDataPropertiesWithExcludedPropertiesOnStack, context,
       source, excluded_property_count, excluded_properties));
+}
+
+// Returns the property key that |key|, written at a dialect name site or as a
+// dynamic key of source dialect code, stands for on |receiver|. Looks the
+// result up in the source_dialect_key_cache root, and otherwise resolves it
+// in the runtime, which fills the cache; see SourceDialectResolveKey.
+// |slot| is the feedback slot of the property access that uses the result,
+// which only optimizing compilers read.
+TF_BUILTIN(SourceDialectKey, CodeStubAssembler) {
+  auto context = Parameter<Context>(Descriptor::kContext);
+  auto receiver = Parameter<Object>(Descriptor::kReceiver);
+  auto key = Parameter<Object>(Descriptor::kKey);
+  auto source_dialect = Parameter<Smi>(Descriptor::kDialect);
+  auto slot = Parameter<Smi>(Descriptor::kSlot);
+
+  Label return_key(this), runtime(this, Label::kDeferred);
+  // Only strings are dialect names.
+  GotoIf(TaggedIsSmi(key), &return_key);
+  TNode<Uint16T> key_type = LoadInstanceType(CAST(key));
+  GotoIfNot(IsStringInstanceType(key_type), &return_key);
+  GotoIfNot(IsInternalizedStringInstanceType(key_type), &runtime);
+  GotoIf(TaggedIsSmi(receiver), &runtime);
+  TNode<Uint32T> key_hash = LoadNameHash(CAST(key), &runtime);
+  TNode<FixedArray> cache =
+      CAST(CodeAssembler::LoadRoot(RootIndex::kSourceDialectKeyCache));
+  GotoIf(IntPtrEqual(LoadAndUntagFixedArrayBaseLength(cache),
+                     IntPtrConstant(0)),
+         &runtime);
+
+  // See SourceDialectKeyCacheHash.
+  TNode<Map> map = LoadMap(CAST(receiver));
+  TNode<Word32T> map_bits = TruncateIntPtrToInt32(BitcastTaggedToWord(map));
+  TNode<Word32T> hash = Word32And(
+      Word32Xor(
+          Word32Xor(Word32Shr(map_bits, Int32Constant(kTaggedSizeLog2)),
+                    key_hash),
+          Int32Mul(SmiToInt32(source_dialect),
+                   Int32Constant(static_cast<int32_t>(
+                       kSourceDialectKeyCacheDialectFactor)))),
+      Int32Constant(kSourceDialectKeyCacheEntries - 1));
+  TNode<Object> entry_object =
+      LoadFixedArrayElement(cache, Signed(ChangeUint32ToWord(hash)));
+  GotoIf(IsUndefined(entry_object), &runtime);
+  TNode<FixedArray> entry = CAST(entry_object);
+  GotoIfNot(TaggedEqual(
+                LoadFixedArrayElement(entry, kSourceDialectKeyCacheMapOffset),
+                map),
+            &runtime);
+  GotoIfNot(TaggedEqual(
+                LoadFixedArrayElement(entry, kSourceDialectKeyCacheKeyOffset),
+                key),
+            &runtime);
+  GotoIfNot(TaggedEqual(LoadFixedArrayElement(
+                            entry, kSourceDialectKeyCacheDialectOffset),
+                        source_dialect),
+            &runtime);
+  // The prototype chain has not changed since the entry was added.
+  Label valid(this);
+  TNode<Object> validity_cell =
+      LoadFixedArrayElement(entry, kSourceDialectKeyCacheValidityCellOffset);
+  GotoIf(TaggedIsSmi(validity_cell), &valid);
+  Branch(TaggedEqual(LoadCellValue(CAST(validity_cell)),
+                     SmiConstant(Map::kPrototypeChainValid)),
+         &valid, &runtime);
+
+  BIND(&valid);
+  Return(LoadFixedArrayElement(entry, kSourceDialectKeyCacheResultOffset));
+
+  BIND(&return_key);
+  Return(key);
+
+  BIND(&runtime);
+  TailCallRuntime(Runtime::kSourceDialectKey, context, receiver, key,
+                  source_dialect, slot);
+}
+
+// Returns the string that shows property key |key| of |receiver| to source
+// dialect code. Keys that are not strings, and array indices, show as they
+// are; others go to the runtime (see SourceDialectKeyName).
+TF_BUILTIN(SourceDialectKeyName, CodeStubAssembler) {
+  auto context = Parameter<Context>(Descriptor::kContext);
+  auto receiver = Parameter<Object>(Descriptor::kReceiver);
+  auto key = Parameter<Object>(Descriptor::kKey);
+  auto source_dialect = Parameter<Smi>(Descriptor::kDialect);
+
+  Label return_key(this), runtime(this, Label::kDeferred);
+  GotoIf(TaggedIsSmi(key), &return_key);
+  GotoIfNot(IsString(CAST(key)), &return_key);
+  GotoIf(IsSetWord32(LoadNameRawHashField(CAST(key)),
+                     Name::kDoesNotContainCachedArrayIndexMask),
+         &runtime);
+  Goto(&return_key);
+
+  BIND(&return_key);
+  Return(key);
+
+  BIND(&runtime);
+  TailCallRuntime(Runtime::kSourceDialectKeyName, context, receiver, key,
+                  source_dialect);
 }
 
 // ES #sec-copydataproperties

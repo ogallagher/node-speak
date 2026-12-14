@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 
+from common import c_string_literal
 from common import clang_format
 from common import read_entries
 from common import repo_root_from_script
@@ -197,23 +198,29 @@ def generate_js_eng(root_dir, config):
 
 
 def generate_simple(root_dir, config):
+  entries = read_entries(root_dir / config["input_path"])
+  lengths = {}
+  for keyword, token in entries:
+    lengths.setdefault(len(keyword.encode("utf-8")), []).append((keyword, token))
+
   lines = [
       f"class {config['class_name']} {{",
       " public:",
+      "  // The length in bytes of the longest UTF-8 spelling.",
+      f"  static constexpr int kMaxLength = {max(lengths)};",
+      "",
+      "  // Returns the keyword token that the UTF-8 characters |str| (of",
+      "  // |len| bytes) spell, or Token::IDENTIFIER.",
       "  static inline Token::Value GetToken(const char* str, int len) {",
       "    switch (len) {",
   ]
-
-  lengths = {}
-  for keyword, token in read_entries(root_dir / config["input_path"]):
-    lengths.setdefault(len(keyword), []).append((keyword, token))
 
   for length in sorted(lengths):
     cases = lengths[length]
     lines.append(f"      case {length}:")
     for index, (keyword, token) in enumerate(cases):
       prefix = "        return " if index == 0 else "            : "
-      comparator = f"std::strncmp(str, \"{keyword}\", len) == 0"
+      comparator = f"std::strncmp(str, {c_string_literal(keyword)}, len) == 0"
       lines.append(f"{prefix}{comparator} ? {token}")
     lines.append("                                                        : Token::IDENTIFIER;")
 
@@ -222,13 +229,32 @@ def generate_simple(root_dir, config):
       "        return Token::IDENTIFIER;",
       "    }",
       "  }",
+      "",
+      "  // Returns the first spelling of |token| in this dialect, in UTF-8, or",
+      "  // nullptr if the dialect has none.",
+      "  static inline const char* GetSpelling(Token::Value token) {",
+      "    switch (token) {",
+  ])
+  spelled_tokens = set()
+  for keyword, token in entries:
+    if token in spelled_tokens:
+      continue
+    spelled_tokens.add(token)
+    lines.append(f"      case {token}:")
+    lines.append(f"        return {c_string_literal(keyword)};")
+  lines.extend([
+      "      default:",
+      "        return nullptr;",
+      "    }",
+      "  }",
       "};",
   ])
   body = "\n".join(lines)
   header = wrap_header(body,
                        script_name=script_relpath(__file__, root_dir),
                        header_guard=config["header_guard"],
-                       includes=["src/parsing/token.h"])
+                       includes=["src/parsing/token.h"],
+                       system_includes=["cstring"])
   return clang_format(root_dir, header)
 
 

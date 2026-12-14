@@ -98,6 +98,10 @@ bool Expression::IsPropertyName() const {
   return IsLiteral() && AsLiteral()->IsPropertyName();
 }
 
+bool Expression::IsDialectName() const {
+  return IsLiteral() && AsLiteral()->is_dialect_name();
+}
+
 bool Expression::IsNullLiteral() const {
   return IsLiteral() && AsLiteral()->type() == Literal::kNull;
 }
@@ -185,7 +189,9 @@ VariableProxy::VariableProxy(const VariableProxy* copy_from)
 }
 
 void VariableProxy::BindTo(Variable* var) {
-  DCHECK_EQ(raw_name(), var->raw_name());
+  // Lookups of a deserialized script scope use the source dialect global name
+  // (see DeclarationScope::RecordDialectGlobalName).
+  DCHECK(raw_name() == var->raw_name() || var->scope()->is_script_scope());
   set_var(var);
   set_is_resolved();
   var->set_is_used();
@@ -302,9 +308,12 @@ ObjectLiteralProperty::ObjectLiteralProperty(AstValueFactory* ast_value_factory,
 }
 
 bool LiteralProperty::NeedsSetFunctionName() const {
-  return is_computed_name() && (value_->IsAnonymousFunctionDefinition() ||
-                                value_->IsConciseMethodDefinition() ||
-                                value_->IsAccessorFunctionDefinition());
+  // A class member key that is a dialect name is computed only to resolve it
+  // on the class's parent; its function is named as written.
+  return is_computed_name() && !key()->IsDialectName() &&
+         (value_->IsAnonymousFunctionDefinition() ||
+          value_->IsConciseMethodDefinition() ||
+          value_->IsAccessorFunctionDefinition());
 }
 
 ClassLiteralProperty::ClassLiteralProperty(Expression* key, Expression* value,
@@ -994,7 +1003,8 @@ Call::CallType Call::GetCallType() const {
     // `super?.` is not syntactically valid, so a property load cannot be both
     // super and an optional chain.
     DCHECK(!is_super || !is_optional_chain);
-    if (property->key()->IsPropertyName()) {
+    if (property->key()->IsPropertyName() &&
+        !property->key()->IsDialectName()) {
       if (is_super) return NAMED_SUPER_PROPERTY_CALL;
       if (is_optional_chain) return NAMED_OPTIONAL_CHAIN_PROPERTY_CALL;
       return NAMED_PROPERTY_CALL;

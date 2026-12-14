@@ -7,6 +7,7 @@
 #include "node_external_reference.h"
 #include "node_internals.h"
 #include "node_process-inl.h"
+#include "node_speak.h"
 #include "node_watchdog.h"
 #include "util-inl.h"
 
@@ -1045,16 +1046,8 @@ void ModuleWrap::CreateRequiredModuleFacade(
   ASSIGN_OR_RETURN_UNWRAP(&original, wrap);
 
   // Use the same facade source and URL to hit the compilation cache.
-  ScriptOrigin origin(isolate,
-                      env->required_module_facade_url_string(),
-                      0,               // line offset
-                      0,               // column offset
-                      true,            // is cross origin
-                      -1,              // script id
-                      Local<Value>(),  // source map URL
-                      false,           // is opaque (?)
-                      false,           // is WASM
-                      true);           // is ES Module
+  ScriptOrigin origin = speak::InternalScriptOrigin(
+      isolate, env->required_module_facade_url_string(), true);
   ScriptCompiler::Source source(env->required_module_facade_source_string(),
                                 origin);
 

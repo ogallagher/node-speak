@@ -122,9 +122,29 @@ TNode<Object> IntrinsicsGenerator::IntrinsicAsBuiltinCall(
                          __ LoadRegisterFromRegisterList(args, 0),
                          __ LoadRegisterFromRegisterList(args, 1),
                          __ LoadRegisterFromRegisterList(args, 2));
+    case 4:
+      return __ CallStub(callable, context,
+                         __ LoadRegisterFromRegisterList(args, 0),
+                         __ LoadRegisterFromRegisterList(args, 1),
+                         __ LoadRegisterFromRegisterList(args, 2),
+                         __ LoadRegisterFromRegisterList(args, 3));
     default:
       UNREACHABLE();
   }
+}
+
+TNode<Object> IntrinsicsGenerator::SourceDialectKey(
+    const InterpreterAssembler::RegListNodePair& args, TNode<Context> context,
+    int arg_count) {
+  return IntrinsicAsBuiltinCall(args, context, Builtin::kSourceDialectKey,
+                                arg_count);
+}
+
+TNode<Object> IntrinsicsGenerator::SourceDialectKeyName(
+    const InterpreterAssembler::RegListNodePair& args, TNode<Context> context,
+    int arg_count) {
+  return IntrinsicAsBuiltinCall(args, context, Builtin::kSourceDialectKeyName,
+                                arg_count);
 }
 
 TNode<Object> IntrinsicsGenerator::CopyDataProperties(

@@ -3675,7 +3675,8 @@ void Factory::SetRegExpAtomData(Handle<JSRegExp> regexp, Handle<String> source,
 void Factory::SetRegExpIrregexpData(Handle<JSRegExp> regexp,
                                     Handle<String> source,
                                     JSRegExp::Flags flags, int capture_count,
-                                    uint32_t backtrack_limit) {
+                                    uint32_t backtrack_limit,
+                                    SourceDialect source_dialect) {
   DCHECK(Smi::IsValid(backtrack_limit));
   FixedArray store =
       *NewFixedArray(JSRegExp::kIrregexpDataSize, AllocationType::kYoung);
@@ -3696,13 +3697,16 @@ void Factory::SetRegExpIrregexpData(Handle<JSRegExp> regexp,
   store.set(JSRegExp::kIrregexpCaptureNameMapIndex, uninitialized);
   store.set(JSRegExp::kIrregexpTicksUntilTierUpIndex, ticks_until_tier_up);
   store.set(JSRegExp::kIrregexpBacktrackLimit, Smi::FromInt(backtrack_limit));
+  store.set(JSRegExp::kIrregexpSourceDialectIndex,
+            Smi::FromInt(JSRegExp::SourceDialectField::encode(source_dialect)));
   regexp->set_data(store);
 }
 
 void Factory::SetRegExpExperimentalData(Handle<JSRegExp> regexp,
                                         Handle<String> source,
                                         JSRegExp::Flags flags,
-                                        int capture_count) {
+                                        int capture_count,
+                                        SourceDialect source_dialect) {
   FixedArray store =
       *NewFixedArray(JSRegExp::kExperimentalDataSize, AllocationType::kYoung);
   DisallowGarbageCollection no_gc;
@@ -3720,6 +3724,8 @@ void Factory::SetRegExpExperimentalData(Handle<JSRegExp> regexp,
   store.set(JSRegExp::kIrregexpCaptureNameMapIndex, uninitialized);
   store.set(JSRegExp::kIrregexpTicksUntilTierUpIndex, uninitialized);
   store.set(JSRegExp::kIrregexpBacktrackLimit, uninitialized);
+  store.set(JSRegExp::kIrregexpSourceDialectIndex,
+            Smi::FromInt(JSRegExp::SourceDialectField::encode(source_dialect)));
   regexp->set_data(store);
 }
 

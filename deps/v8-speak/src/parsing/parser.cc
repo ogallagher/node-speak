@@ -712,6 +712,7 @@ void Parser::PostProcessParseResult(IsolateT* isolate, ParseInfo* info,
 
   info->set_literal(literal);
   info->set_language_mode(literal->language_mode());
+  info->set_source_dialect(scanner()->source_dialect());
   if (info->flags().is_eval()) {
     info->set_allow_eval_cache(allow_eval_cache());
   }
@@ -1230,7 +1231,9 @@ ZoneChunkList<Parser::ExportClauseData>* Parser::ParseExportClause(
 
   Token::Value name_tok;
   while ((name_tok = peek()) != Token::RBRACE) {
-    const AstRawString* local_name = ParseExportSpecifierName();
+    // See kModuleExportNameCategories.
+    const AstRawString* local_name =
+        ViewPropertyName(ParseExportSpecifierName(), kModuleExportNameCategories);
     if (!string_literal_local_name_loc->IsValid() &&
         name_tok == Token::STRING) {
       // Keep track of the first string literal local name exported for error
@@ -1246,7 +1249,8 @@ ZoneChunkList<Parser::ExportClauseData>* Parser::ParseExportClause(
     const AstRawString* export_name;
     Scanner::Location location = scanner()->location();
     if (CheckContextualKeyword(PseudoKeywordName::kAs)) {
-      export_name = ParseExportSpecifierName();
+      export_name =
+          ViewPropertyName(ParseExportSpecifierName(), kModuleExportNameCategories);
       // Set the location to the whole "a as b" string, so that it makes sense
       // both for errors due to "a" and for errors due to "b".
       location.end_pos = scanner()->location().end_pos;
@@ -1309,8 +1313,11 @@ ZonePtrList<const Parser::NamedImport>* Parser::ParseNamedImports(int pos) {
 
   auto result = zone()->New<ZonePtrList<const NamedImport>>(1, zone());
   while (peek() != Token::RBRACE) {
-    const AstRawString* import_name = ParseExportSpecifierName();
-    const AstRawString* local_name = import_name;
+    const AstRawString* written_import_name = ParseExportSpecifierName();
+    // See kModuleExportNameCategories.
+    const AstRawString* import_name =
+        ViewPropertyName(written_import_name, kModuleExportNameCategories);
+    const AstRawString* local_name = written_import_name;
     Scanner::Location location = scanner()->location();
     // In the presence of 'as', the left-side of the 'as' can
     // be any IdentifierName. But without 'as', it must be a valid
@@ -1318,6 +1325,7 @@ ZonePtrList<const Parser::NamedImport>* Parser::ParseNamedImports(int pos) {
     if (CheckContextualKeyword(PseudoKeywordName::kAs)) {
       local_name = ParsePropertyName();
     }
+    local_name = ViewBindingName(local_name);
     if (!Token::IsValidIdentifier(scanner()->current_token(),
                                   LanguageMode::kStrict, false,
                                   flags().is_module())) {
@@ -1363,7 +1371,7 @@ ImportAssertions* Parser::ParseImportAssertClause() {
     // 'with' keyword consumed
   } else if (v8_flags.harmony_import_assertions &&
              !scanner()->HasLineTerminatorBeforeNext() &&
-             CheckContextualKeyword(ast_value_factory()->assert_string())) {
+             CheckContextualKeyword(PseudoKeywordName::kAssert)) {
     // 'assert' keyword consumed
     info_->pending_error_handler()->ReportWarningAt(
         position(), end_position(), MessageTemplate::kImportAssertDeprecated,
@@ -1377,6 +1385,10 @@ ImportAssertions* Parser::ParseImportAssertClause() {
   while (peek() != Token::RBRACE) {
     const AstRawString* attribute_key =
         Check(Token::STRING) ? GetSymbol() : ParsePropertyName();
+    // The host reads the keys by their canonical names, which a source
+    // dialect writes in its own spelling, as for the keys of options.
+    attribute_key =
+        DialectPropertyKey(attribute_key, kSourceDialectEveryCoreIdentifier);
 
     Scanner::Location location = scanner()->location();
 
@@ -1624,7 +1636,8 @@ void Parser::ParseExportStar() {
   // 'as') are disallowed without a following 'from' clause.
 
   ExpectContextualKeyword(PseudoKeywordName::kAs);
-  const AstRawString* export_name = ParseExportSpecifierName();
+  const AstRawString* export_name =
+      ViewPropertyName(ParseExportSpecifierName(), kModuleExportNameCategories);
   Scanner::Location export_name_loc = scanner()->location();
   const AstRawString* local_name = NextInternalNamespaceExportName();
   Scanner::Location local_name_loc = Scanner::Location::invalid();
@@ -1761,7 +1774,10 @@ Statement* Parser::ParseExportDeclaration() {
 
   SourceTextModuleDescriptor* descriptor = module();
   for (const AstRawString* name : names) {
-    descriptor->AddExport(name, name, loc, zone());
+    // Binding names are as written; see kModuleExportNameCategories.
+    descriptor->AddExport(
+        name, ViewPropertyName(name, kModuleExportNameCategories), loc,
+        zone());
   }
 
   return result;

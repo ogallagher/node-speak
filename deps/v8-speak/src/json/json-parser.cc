@@ -18,6 +18,7 @@
 #include "src/objects/map-updater.h"
 #include "src/objects/objects-inl.h"
 #include "src/objects/property-descriptor.h"
+#include "src/parsing/source-dialect-view.h"
 #include "src/roots/roots.h"
 #include "src/strings/char-predicates-inl.h"
 #include "src/strings/string-hasher.h"
@@ -265,12 +266,15 @@ MaybeHandle<Object> JsonParseInternalizer::InternalizeJsonProperty(
                                      val_node, Just(kThrowOnError))
           .Check();
     }
-    Handle<Object> argv[] = {name, value, context};
+    Handle<Object> argv[] = {
+        SourceDialectCallbackKey(isolate_, reviver_, holder, name), value,
+        context};
     ASSIGN_RETURN_ON_EXCEPTION(
         isolate_, result, Execution::Call(isolate_, reviver_, holder, 3, argv),
         Object);
   } else {
-    Handle<Object> argv[] = {name, value};
+    Handle<Object> argv[] = {
+        SourceDialectCallbackKey(isolate_, reviver_, holder, name), value};
     ASSIGN_RETURN_ON_EXCEPTION(
         isolate_, result, Execution::Call(isolate_, reviver_, holder, 2, argv),
         Object);
@@ -719,6 +723,12 @@ Handle<Object> JsonParser<Char>::BuildJsonObject(
                .ToHandle(&target)) {
         break;
       }
+    }
+    // Keys that can collide between source dialects are added by the slow
+    // path below, which checks them; see SourceDialectIsRetiredTransition.
+    if (descriptor >= feedback_descriptors &&
+        SourceDialectIsRetiredTransition(isolate(), *target)) {
+      break;
     }
 
     Handle<Object> value = property.value;

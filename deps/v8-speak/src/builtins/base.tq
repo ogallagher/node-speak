@@ -1328,6 +1328,21 @@ extern macro IsArraySpeciesProtectorCellInvalid(): bool;
 extern macro IsIsConcatSpreadableProtectorCellInvalid(): bool;
 extern macro IsTypedArraySpeciesProtectorCellInvalid(): bool;
 extern macro IsPromiseSpeciesProtectorCellInvalid(): bool;
+extern macro IsJsEngOnlyProtectorCellInvalid(): bool;
+extern macro CallerSourceDialect(implicit context: Context)(): Smi;
+extern macro SourceDialectKeyOn(implicit context: Context)(
+    JSAny, AnyName, Smi): AnyName;
+extern macro SourceDialectCallerKey(implicit context: Context)(
+    JSAny, AnyName): AnyName;
+extern macro SourceDialectCallerOwnKey(implicit context: Context)(
+    JSAny, AnyName): AnyName;
+extern transitioning macro SourceDialectPropertyKeyOn(
+    implicit context: Context)(JSAny, JSAny, Smi): JSAny;
+extern macro SourceDialectOptionKey(implicit context: Context)(
+    JSAny, String): AnyName;
+extern macro ArrayLikeLengthKey(implicit context: Context)(JSAny): AnyName;
+extern macro SourceDialectCallbackKey(implicit context: Context)(
+    JSAny, JSAny, JSAny): JSAny;
 extern macro IsMockArrayBufferAllocatorFlag(): bool;
 extern macro HasBuiltinSubclassingFlag(): bool;
 extern macro IsPrototypeTypedArrayPrototype(implicit context: Context)(Map):
@@ -1665,7 +1680,7 @@ transitioning macro GetLengthProperty(implicit context: Context)(o: JSAny):
         goto ToLength(a.length);
       }
       case (JSAny): deferred {
-        goto ToLength(GetProperty(o, kLengthString));
+        goto ToLength(GetProperty(o, ArrayLikeLengthKey(o)));
       }
     }
   } label ToLength(length: JSAny) deferred {
@@ -1876,6 +1891,22 @@ extern transitioning runtime SetOwnPropertyIgnoreAttributes(
 namespace runtime {
 extern runtime
 GetDerivedMap(Context, JSFunction, JSReceiver, JSAny): Map;
+extern runtime
+SourceDialectNoteResult(implicit context: Context)(JSObject): JSObject;
+}
+
+extern macro SourceDialectResultSymbol(): HeapObject;
+// Marks |result|, an object that a builtin created as its result (see
+// SourceDialectNoteResult).
+transitioning macro NoteSourceDialectResult(implicit context: Context)(
+    result: JSObject): void {
+  // See SourceDialectNoteResult, which allocates the marker on first use.
+  try {
+    const marker = Cast<Symbol>(SourceDialectResultSymbol()) otherwise NoMarker;
+    FastCreateDataProperty(result, marker, True);
+  } label NoMarker {
+    runtime::SourceDialectNoteResult(result);
+  }
 }
 extern macro IsDeprecatedMap(Map): bool;
 

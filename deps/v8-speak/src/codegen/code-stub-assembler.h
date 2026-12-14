@@ -78,6 +78,7 @@ enum class PrimitiveType { kBoolean, kNumber, kString, kSymbol };
     AsyncIteratorValueUnwrapSharedFun)                                         \
   V(IsConcatSpreadableProtector, is_concat_spreadable_protector,               \
     IsConcatSpreadableProtector)                                               \
+  V(JsEngOnlyProtector, js_eng_only_protector, JsEngOnlyProtector)             \
   V(MapIteratorProtector, map_iterator_protector, MapIteratorProtector)        \
   V(NoElementsProtector, no_elements_protector, NoElementsProtector)           \
   V(MegaDOMProtector, mega_dom_protector, MegaDOMProtector)                    \
@@ -2564,6 +2565,59 @@ class V8_EXPORT_PRIVATE CodeStubAssembler
   TNode<BoolT> InstanceTypeEqual(TNode<Int32T> instance_type, int type);
   TNode<BoolT> IsNoElementsProtectorCellInvalid();
   TNode<BoolT> IsMegaDOMProtectorCellInvalid();
+  TNode<BoolT> IsJsEngOnlyProtectorCellInvalid();
+
+  // Returns the source dialect of the JavaScript code that called the running
+  // builtin, as a Smi (see SourceDialectOfCaller).
+  TNode<Smi> CallerSourceDialect(TNode<Context> context);
+  // Returns the property key that |key|, which code in |source_dialect| (a
+  // Smi) passed to a builtin, stands for on |receiver| (see
+  // SourceDialectResolveKey).
+  TNode<Name> SourceDialectKeyOn(TNode<Context> context,
+                                 TNode<Object> receiver, TNode<Name> key,
+                                 TNode<Smi> source_dialect);
+  // SourceDialectKeyOn in the source dialect of the caller, checked for
+  // collisions (see SourceDialectCheckedCallerKey) once the JsEngOnly
+  // protector is invalid: on the prototype chain, or with |own| on |receiver|
+  // itself.
+  TNode<Name> SourceDialectCallerKey(TNode<Context> context,
+                                     TNode<Object> receiver, TNode<Name> key,
+                                     bool own = false);
+  TNode<Name> SourceDialectCallerOwnKey(TNode<Context> context,
+                                        TNode<Object> receiver,
+                                        TNode<Name> key) {
+    return SourceDialectCallerKey(context, receiver, key, true);
+  }
+  // The private symbol that marks the objects builtins return as results (see
+  // SourceDialectNoteResult), or undefined until the first result is marked.
+  TNode<HeapObject> SourceDialectResultSymbol() {
+    return CAST(CodeAssembler::LoadRoot(RootIndex::kSourceDialectResultSymbol));
+  }
+  // Goes to |if_collidable| if |object| has dictionary properties flagged by
+  // SourceDialectNoteCollidableKey.
+  void GotoIfSourceDialectCollidable(TNode<HeapObject> object, TNode<Map> map,
+                                     TNode<Int32T> instance_type,
+                                     Label* if_collidable);
+  // Returns |key| in js-eng, and SourceDialectKeyOn of ToName(|key|) in other
+  // source dialects.
+  TNode<Object> SourceDialectPropertyKeyOn(TNode<Context> context,
+                                           TNode<Object> receiver,
+                                           TNode<Object> key,
+                                           TNode<Smi> source_dialect);
+  // Returns the key that a builtin reads option |canonical| under from
+  // |options|, an object the caller passed (see SourceDialectOptionKey).
+  TNode<Name> SourceDialectOptionKey(TNode<Context> context,
+                                     TNode<Object> options,
+                                     TNode<String> canonical);
+  // Returns the key of the length of array-like |object|, as
+  // SourceDialectOptionKey of "length" on it.
+  TNode<Name> ArrayLikeLengthKey(TNode<Context> context, TNode<Object> object);
+  // Returns |key|, a property key of |holder| passed to |callback|, as the
+  // callback's code sees it (see SourceDialectCallbackKey).
+  TNode<Object> SourceDialectCallbackKey(TNode<Context> context,
+                                         TNode<Object> callback,
+                                         TNode<Object> holder,
+                                         TNode<Object> key);
   TNode<BoolT> IsAlwaysSharedSpaceJSObjectInstanceType(
       TNode<Int32T> instance_type);
   TNode<BoolT> IsArrayIteratorProtectorCellInvalid();

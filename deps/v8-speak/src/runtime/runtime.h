@@ -342,6 +342,18 @@ namespace internal {
   F(ObjectHasOwnProperty, 2, 1)                                        \
   F(ObjectIsExtensible, 1, 1)                                          \
   F(ObjectKeys, 1, 1)                                                  \
+  I(SourceDialectKey, 4, 1)                                            \
+  F(SourceDialectClassKey, 4, 1)                                       \
+  F(SourceDialectOfCaller, 0, 1)                                       \
+  F(SourceDialectOptionKey, 2, 1)                                      \
+  F(SourceDialectCallbackKey, 3, 1)                                    \
+  I(SourceDialectKeyName, 3, 1)                                        \
+  F(SourceDialectSuperKey, 3, 1)                                       \
+  F(SourceDialectCheckedCallerKey, 3, 1)                               \
+  F(SourceDialectCheckAccess, 3, 1)                                    \
+  F(SourceDialectSetFunctionName, 3, 1)                                \
+  F(SourceDialectNoteResult, 1, 1)                                     \
+  F(SourceDialectNoteKeys, 1, 1)                                       \
   F(ObjectValues, 1, 1)                                                \
   F(ObjectValuesSkipFastPath, 1, 1)                                    \
   F(OptimizeObjectForAddingMultipleProperties, 2, 1)                   \
@@ -418,7 +430,7 @@ namespace internal {
   F(RegExpExperimentalOneshotExec, 4, 1)                         \
   F(RegExpExperimentalOneshotExecTreatMatchAtEndAsFailure, 4, 1) \
   F(RegExpExecMultiple, 3, 1)                                    \
-  F(RegExpInitializeAndCompile, 3, 1)                            \
+  F(RegExpInitializeAndCompile, 4, 1)                            \
   F(RegExpReplaceRT, 3, 1)                                       \
   F(RegExpSplit, 3, 1)                                           \
   F(RegExpStringFromFlags, 1, 1)                                 \
@@ -443,6 +455,9 @@ namespace internal {
   F(PushBlockContext, 1, 1)                        \
   F(PushCatchContext, 2, 1)                        \
   F(PushWithContext, 2, 1)                         \
+  F(SourceDialectDeleteLookupSlot, 2, 1)           \
+  F(SourceDialectLoadLookupSlot, 3, 1)             \
+  F(SourceDialectStoreLookupSlot, 4, 1)            \
   F(StoreGlobalNoHoleCheckForReplLetOrConst, 2, 1) \
   F(StoreLookupSlot_Sloppy, 2, 1)                  \
   F(StoreLookupSlot_SloppyHoisting, 2, 1)          \
@@ -695,7 +710,8 @@ namespace internal {
 
 #define FOR_EACH_INTRINSIC_RETURN_PAIR_IMPL(F, I) \
   F(DebugBreakOnBytecode, 1, 2)                   \
-  F(LoadLookupSlotForCall, 1, 2)
+  F(LoadLookupSlotForCall, 1, 2)                  \
+  F(SourceDialectLoadLookupSlotForCall, 2, 2)
 
 // Most intrinsics are implemented in the runtime/ directory, but ICs are
 // implemented in ic.cc for now.

@@ -10,11 +10,14 @@
 #include "src/execution/frames.h"
 #include "src/execution/isolate-inl.h"
 #include "src/execution/messages.h"
+#include "src/execution/protectors-inl.h"
 #include "src/handles/maybe-handles.h"
 #include "src/heap/heap-inl.h"  // For ToBoolean. TODO(jkummerow): Drop.
+#include "src/objects/js-array-inl.h"
 #include "src/objects/map-updater.h"
 #include "src/objects/property-descriptor-object.h"
 #include "src/objects/property-descriptor.h"
+#include "src/parsing/source-dialect-view.h"
 #include "src/objects/property-details.h"
 #include "src/objects/swiss-name-dictionary-inl.h"
 #include "src/runtime/runtime.h"
@@ -73,6 +76,10 @@ MaybeHandle<Object> Runtime::HasProperty(Isolate* isolate,
   Handle<Name> name;
   ASSIGN_RETURN_ON_EXCEPTION(isolate, name, Object::ToName(isolate, key),
                              Object);
+
+  // `in` checks collisions as loads do (see SourceDialectCheckAccess).
+  MAYBE_RETURN(SourceDialectCheckAccess(isolate, receiver, name),
+               MaybeHandle<Object>());
 
   // Lookup the {name} on {receiver}.
   Maybe<bool> maybe = JSReceiver::HasProperty(isolate, receiver, name);
@@ -267,6 +274,147 @@ Maybe<bool> Runtime::DeleteObjectProperty(Isolate* isolate,
   return JSReceiver::DeleteProperty(&it, language_mode);
 }
 
+// Returns the property key that |key|, written at a property site of source
+// dialect code, stands for on |receiver|; see SourceDialectResolveKey. The
+// last argument, a feedback slot for optimizing compilers, is not used here.
+RUNTIME_FUNCTION(Runtime_SourceDialectKey) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(4, args.length());
+  Handle<Object> receiver = args.at(0);
+  Handle<Object> key = args.at(1);
+  SourceDialect source_dialect =
+      static_cast<SourceDialect>(args.smi_value_at(2));
+  return *SourceDialectResolveKey(isolate, receiver, key, source_dialect);
+}
+
+// Returns the property key that |key|, a name that the calling JavaScript
+// code passed to a builtin, stands for on |receiver|, after checking the
+// access to it; see SourceDialectCheckedCallerKey. The last argument is a
+// SourceDialectAccess.
+RUNTIME_FUNCTION(Runtime_SourceDialectCheckedCallerKey) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(3, args.length());
+  Handle<Object> receiver = args.at(0);
+  Handle<Object> key = args.at(1);
+  SourceDialectAccess access =
+      static_cast<SourceDialectAccess>(args.smi_value_at(2));
+  RETURN_RESULT_OR_FAILURE(
+      isolate, SourceDialectCheckedCallerKey(isolate, receiver, key, access));
+}
+
+// Checks an access to the property key |name| of |receiver| by the calling
+// JavaScript code; see SourceDialectCheckAccess. For generic stubs that meet
+// an object that may hold keys that collide. The last argument is a
+// SourceDialectAccess.
+RUNTIME_FUNCTION(Runtime_SourceDialectCheckAccess) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(3, args.length());
+  Handle<Object> receiver = args.at(0);
+  Handle<Name> name = args.at<Name>(1);
+  SourceDialectAccess access =
+      static_cast<SourceDialectAccess>(args.smi_value_at(2));
+  MAYBE_RETURN(SourceDialectCheckAccess(isolate, receiver, name, access),
+               ReadOnlyRoots(isolate).exception());
+  return ReadOnlyRoots(isolate).undefined_value();
+}
+
+// Returns the property key that |key|, written as the key of a class member
+// of source dialect code, stands for; see SourceDialectResolveClassKey.
+RUNTIME_FUNCTION(Runtime_SourceDialectClassKey) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(4, args.length());
+  Handle<Object> super_class = args.at(0);
+  Handle<Object> key = args.at(1);
+  SourceDialect source_dialect =
+      static_cast<SourceDialect>(args.smi_value_at(2));
+  bool is_static = args.smi_value_at(3) != 0;
+  return *SourceDialectResolveClassKey(isolate, super_class, key,
+                                       source_dialect, is_static);
+}
+
+// Returns the property key that |key|, written at a super property access of
+// source dialect code, stands for; see SourceDialectResolveSuperKey.
+RUNTIME_FUNCTION(Runtime_SourceDialectSuperKey) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(3, args.length());
+  Handle<JSReceiver> home_object = args.at<JSReceiver>(0);
+  Handle<Object> key = args.at(1);
+  SourceDialect source_dialect =
+      static_cast<SourceDialect>(args.smi_value_at(2));
+  return *SourceDialectResolveSuperKey(isolate, home_object, key,
+                                       source_dialect);
+}
+
+// Returns the string that shows property key |key| of |receiver| to source
+// dialect code; see SourceDialectKeyName.
+RUNTIME_FUNCTION(Runtime_SourceDialectKeyName) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(3, args.length());
+  Handle<Object> receiver = args.at(0);
+  Handle<Object> key = args.at(1);
+  SourceDialect source_dialect =
+      static_cast<SourceDialect>(args.smi_value_at(2));
+  RETURN_RESULT_OR_FAILURE(
+      isolate, SourceDialectKeyName(isolate, receiver, key, source_dialect));
+}
+
+// Returns the source dialect of the JavaScript code that called the running
+// builtin, as a Smi; see SourceDialectOfCaller.
+RUNTIME_FUNCTION(Runtime_SourceDialectOfCaller) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(0, args.length());
+  return Smi::FromInt(static_cast<int>(SourceDialectOfCaller(isolate)));
+}
+
+// Returns the key that a builtin reads option |canonical| under from the
+// object the caller passed; see SourceDialectOptionKey.
+RUNTIME_FUNCTION(Runtime_SourceDialectOptionKey) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(2, args.length());
+  Handle<Object> options = args.at(0);
+  Handle<String> canonical = args.at<String>(1);
+  return *SourceDialectOptionKey(isolate, options, canonical);
+}
+
+// Returns a key of a holder as the callback it is passed to sees it; see
+// SourceDialectCallbackKey.
+RUNTIME_FUNCTION(Runtime_SourceDialectCallbackKey) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(3, args.length());
+  Handle<Object> callback = args.at(0);
+  Handle<Object> holder = args.at(1);
+  Handle<Object> key = args.at(2);
+  return *SourceDialectCallbackKey(isolate, callback, holder, key);
+}
+
+namespace {
+
+// Replaces the key of each of |entries|, new [key, value] arrays of own
+// properties of |receiver|, by the string that shows it to the calling code.
+// Returns false if a key collides there, with the exception pending.
+bool SourceDialectShowEntryKeys(Isolate* isolate, Handle<JSReceiver> receiver,
+                                Handle<FixedArray> entries) {
+  SourceDialect source_dialect = SourceDialectOfCaller(isolate);
+  if (source_dialect == SourceDialect::kJsEng &&
+      Protectors::IsJsEngOnlyIntact(isolate)) {
+    return true;
+  }
+  for (int i = 0; i < entries->length(); i++) {
+    JSArray entry = JSArray::cast(entries->get(i));
+    Handle<FixedArray> pair(FixedArray::cast(entry.elements()), isolate);
+    Handle<Object> key(pair->get(0), isolate);
+    Handle<Object> name;
+    if (!SourceDialectKeyName(isolate, receiver, key, source_dialect)
+             .ToHandle(&name)) {
+      return false;
+    }
+    pair->set(0, *name);
+  }
+  return true;
+}
+
+}  // namespace
+
 // ES #sec-object.keys
 RUNTIME_FUNCTION(Runtime_ObjectKeys) {
   HandleScope scope(isolate);
@@ -284,7 +432,9 @@ RUNTIME_FUNCTION(Runtime_ObjectKeys) {
       KeyAccumulator::GetKeys(isolate, receiver, KeyCollectionMode::kOwnOnly,
                               ENUMERABLE_STRINGS,
                               GetKeysConversion::kConvertToString));
-  return *keys;
+  RETURN_RESULT_OR_FAILURE(
+      isolate, SourceDialectKeyNames(isolate, receiver, keys,
+                                     SourceDialectOfCaller(isolate)));
 }
 
 // ES #sec-object.getOwnPropertyNames
@@ -306,7 +456,9 @@ RUNTIME_FUNCTION(Runtime_ObjectGetOwnPropertyNames) {
       KeyAccumulator::GetKeys(isolate, receiver, KeyCollectionMode::kOwnOnly,
                               SKIP_SYMBOLS,
                               GetKeysConversion::kConvertToString));
-  return *keys;
+  RETURN_RESULT_OR_FAILURE(
+      isolate, SourceDialectKeyNames(isolate, receiver, keys,
+                                     SourceDialectOfCaller(isolate)));
 }
 
 RUNTIME_FUNCTION(Runtime_ObjectGetOwnPropertyNamesTryFast) {
@@ -336,7 +488,9 @@ RUNTIME_FUNCTION(Runtime_ObjectGetOwnPropertyNamesTryFast) {
                                 GetKeysConversion::kConvertToString));
   }
 
-  return *keys;
+  RETURN_RESULT_OR_FAILURE(
+      isolate, SourceDialectKeyNames(isolate, receiver, keys,
+                                     SourceDialectOfCaller(isolate)));
 }
 
 // ES6 19.1.3.2
@@ -346,11 +500,21 @@ RUNTIME_FUNCTION(Runtime_ObjectHasOwnProperty) {
 
   // TODO(ishell): To improve performance, consider performing the to-string
   // conversion of {property} before calling into the runtime.
+  Handle<Object> object = args.at(0);
+  // The key as the calling code means it on |object|, which must not collide
+  // there.
+  if (!Protectors::IsJsEngOnlyIntact(isolate)) {
+    ASSIGN_RETURN_FAILURE_ON_EXCEPTION(
+        isolate, property, Object::ToPropertyKey(isolate, property));
+    ASSIGN_RETURN_FAILURE_ON_EXCEPTION(
+        isolate, property,
+        SourceDialectCheckedCallerKey(isolate, object, property,
+                                      SourceDialectAccess::kOwn));
+  }
+
   bool success;
   PropertyKey key(isolate, property, &success);
   if (!success) return ReadOnlyRoots(isolate).exception();
-
-  Handle<Object> object = args.at(0);
 
   if (object->IsJSModuleNamespace()) {
     LookupIterator it(isolate, object, key, LookupIterator::OWN);
@@ -465,6 +629,9 @@ RUNTIME_FUNCTION(Runtime_AddDictionaryProperty) {
     dictionary =
         NameDictionary::Add(isolate, dictionary, name, value, property_details);
     receiver->SetProperties(*dictionary);
+    if (SourceDialectIsCollidableKey(isolate, receiver, name)) {
+      SourceDialectNoteCollidableKey(isolate, receiver);
+    }
   }
 
   return *value;
@@ -678,6 +845,9 @@ RUNTIME_FUNCTION(Runtime_ObjectEntries) {
       isolate, entries,
       JSReceiver::GetOwnEntries(isolate, receiver,
                                 PropertyFilter::ENUMERABLE_STRINGS, true));
+  if (!SourceDialectShowEntryKeys(isolate, receiver, entries)) {
+    return ReadOnlyRoots(isolate).exception();
+  }
   return *isolate->factory()->NewJSArrayWithElements(entries);
 }
 
@@ -692,6 +862,9 @@ RUNTIME_FUNCTION(Runtime_ObjectEntriesSkipFastPath) {
       isolate, entries,
       JSReceiver::GetOwnEntries(isolate, receiver,
                                 PropertyFilter::ENUMERABLE_STRINGS, false));
+  if (!SourceDialectShowEntryKeys(isolate, receiver, entries)) {
+    return ReadOnlyRoots(isolate).exception();
+  }
   return *isolate->factory()->NewJSArrayWithElements(entries);
 }
 
@@ -933,6 +1106,17 @@ RUNTIME_FUNCTION(Runtime_DeleteProperty) {
   Handle<Object> object = args.at(0);
   Handle<Object> key = args.at(1);
   int language_mode = args.smi_value_at(2);
+  // Deleting a core name from an object that holds a key that collides with
+  // it in the caller's dialect throws. The DeleteProperty builtin sends
+  // deletes from flagged objects here.
+  if (key->IsString()) {
+    MAYBE_RETURN(SourceDialectCheckAccess(
+                     isolate, object,
+                     isolate->factory()->InternalizeString(
+                         Handle<String>::cast(key)),
+                     SourceDialectAccess::kOwn),
+                 ReadOnlyRoots(isolate).exception());
+  }
   return DeleteProperty(isolate, object, key,
                         static_cast<LanguageMode>(language_mode));
 }
@@ -972,6 +1156,11 @@ RUNTIME_FUNCTION(Runtime_HasProperty) {
   Handle<Name> name;
   ASSIGN_RETURN_FAILURE_ON_EXCEPTION(isolate, name,
                                      Object::ToName(isolate, key));
+
+  // `in` checks collisions as loads do (see SourceDialectCheckAccess). The
+  // has ICs and the HasProperty builtin send `in` on flagged objects here.
+  MAYBE_RETURN(SourceDialectCheckAccess(isolate, receiver, name),
+               ReadOnlyRoots(isolate).exception());
 
   // Lookup the {name} on {receiver}.
   Maybe<bool> maybe = JSReceiver::HasProperty(isolate, receiver, name);
@@ -1091,15 +1280,18 @@ RUNTIME_FUNCTION(Runtime_DefineAccessorPropertyUnchecked) {
   return ReadOnlyRoots(isolate).undefined_value();
 }
 
-RUNTIME_FUNCTION(Runtime_SetFunctionName) {
-  HandleScope scope(isolate);
-  DCHECK_EQ(2, args.length());
-  Handle<Object> value = args.at(0);
-  Handle<Name> name = args.at<Name>(1);
+namespace {
+
+// Names |function|, the value of a member of a literal, after its key |name|.
+// |holder| is the object that source dialect code resolved a computed key on,
+// or undefined (see SourceDialectMemberFunctionName).
+Object SetMemberFunctionName(Isolate* isolate, Handle<Object> value,
+                             Handle<Name> name, Handle<Object> holder) {
   DCHECK(value->IsJSFunction());
   Handle<JSFunction> function = Handle<JSFunction>::cast(value);
   DCHECK(!function->shared().HasSharedName());
   Handle<Map> function_map(function->map(), isolate);
+  name = SourceDialectMemberFunctionName(isolate, function, holder, name);
   if (!JSFunction::SetName(function, name,
                            isolate->factory()->empty_string())) {
     return ReadOnlyRoots(isolate).exception();
@@ -1108,6 +1300,43 @@ RUNTIME_FUNCTION(Runtime_SetFunctionName) {
   DCHECK_IMPLIES(!IsClassConstructor(function->shared().kind()),
                  *function_map == function->map());
   return *value;
+}
+
+}  // namespace
+
+RUNTIME_FUNCTION(Runtime_SetFunctionName) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(2, args.length());
+  return SetMemberFunctionName(isolate, args.at(0), args.at<Name>(1),
+                               isolate->factory()->undefined_value());
+}
+
+// Names a function that is the value of a class field after the field's key,
+// as source dialect code shows the key on |holder|, the object that gets the
+// field; see SourceDialectMemberFunctionName.
+RUNTIME_FUNCTION(Runtime_SourceDialectSetFunctionName) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(3, args.length());
+  return SetMemberFunctionName(isolate, args.at(0), args.at<Name>(1),
+                               args.at(2));
+}
+
+// Marks |result|, an object that a builtin created as its result; see
+// SourceDialectNoteResult.
+RUNTIME_FUNCTION(Runtime_SourceDialectNoteResult) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(1, args.length());
+  Handle<JSObject> result = args.at<JSObject>(0);
+  SourceDialectNoteResult(isolate, result);
+  return *result;
+}
+
+RUNTIME_FUNCTION(Runtime_SourceDialectNoteKeys) {
+  HandleScope scope(isolate);
+  DCHECK_EQ(1, args.length());
+  Handle<JSObject> object = args.at<JSObject>(0);
+  SourceDialectNoteKeys(isolate, object);
+  return *object;
 }
 
 RUNTIME_FUNCTION(Runtime_DefineKeyedOwnPropertyInLiteral) {

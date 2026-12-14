@@ -13,6 +13,7 @@
 #include "src/base/logging.h"
 #include "src/base/vector.h"
 #include "src/parsing/pseudokeywords-gen.h"
+#include "src/parsing/source-dialect-view.h"
 #include "src/parsing/source-dialect.h"
 #include "src/strings/unicode-decoder.h"
 
@@ -75,6 +76,69 @@ class SourceDialectNames {
   mutable std::array<const AstRawString*, kPseudoKeywordNameCount> strings_ =
       {};
 };
+
+// Returns the view of |name|, as read from source in |source_dialect| (see
+// src/parsing/source-dialect-view.h), for the core identifiers in any of the
+// CoreIdentifierCategory flags |categories|. Other names are returned as they
+// are. The view is not idempotent (js-spa "nombre" becomes "name", which would
+// become a custom key), so it must be applied at most once to each name read
+// from the source.
+inline SourceDialectView SourceDialectViewOf(SourceDialect source_dialect,
+                                             const AstRawString* name) {
+  return name->is_one_byte()
+             ? SourceDialectToKey(source_dialect,
+                                  base::Vector<const uint8_t>(name->raw_data(),
+                                                              name->length()))
+             : SourceDialectToKey(
+                   source_dialect,
+                   base::Vector<const uint16_t>(
+                       reinterpret_cast<const uint16_t*>(name->raw_data()),
+                       name->length()));
+}
+
+// Returns whether |name|, as read from source in |source_dialect|, is a
+// vocabulary word: a spelling of a core identifier, or a canonical name that
+// the dialect spells differently.
+inline bool SourceDialectIsVocabularyWord(SourceDialect source_dialect,
+                                          const AstRawString* name) {
+  SourceDialectView::Kind kind = SourceDialectViewOf(source_dialect, name).kind;
+  return kind == SourceDialectView::Kind::kCanonicalName ||
+         kind == SourceDialectView::Kind::kCustomKey;
+}
+
+// The |categories| of SourceDialectViewName for a position where every core
+// identifier is core, such as the keys of import attributes, which the host
+// reads by their canonical names.
+constexpr uint8_t kSourceDialectEveryCoreIdentifier = 0xFF;
+
+inline const AstRawString* SourceDialectViewName(
+    AstValueFactory* ast_value_factory, SourceDialect source_dialect,
+    const AstRawString* name, uint8_t categories) {
+  using Kind = SourceDialectView::Kind;
+  SourceDialectView view = SourceDialectViewOf(source_dialect, name);
+  if (view.kind != Kind::kCanonicalName && view.kind != Kind::kCustomKey) {
+    return name;
+  }
+  if (categories != kSourceDialectEveryCoreIdentifier &&
+      (CoreIdentifierCategories(view.index) & categories) == 0) {
+    return name;
+  }
+  const char* canonical = CoreIdentifierCanonicalName(view.index);
+  if (view.kind == Kind::kCanonicalName) {
+    // Canonical names are ASCII, so the scanner gives them as one-byte
+    // strings, and they match the AstValueFactory's string constants.
+    return ast_value_factory->GetOneByteString(canonical);
+  }
+  size_t length = strlen(canonical);
+  std::vector<uint16_t> chars;
+  chars.reserve(length + 1);
+  chars.push_back(kSourceDialectCustomKeyPrefix);
+  for (size_t i = 0; i < length; i++) {
+    chars.push_back(static_cast<uint8_t>(canonical[i]));
+  }
+  return ast_value_factory->GetTwoByteString(
+      base::VectorOf(chars.data(), chars.size()));
+}
 
 }  // namespace internal
 }  // namespace v8

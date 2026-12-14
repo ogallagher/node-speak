@@ -1172,6 +1172,10 @@ void Heap::CreateInitialMutableObjects() {
   set_functions_marked_for_manual_optimization(roots.undefined_value());
   set_shared_wasm_memories(roots.empty_weak_array_list());
   set_locals_block_list_cache(roots.undefined_value());
+  set_source_dialect_view_tables(roots.empty_fixed_array());
+  set_source_dialect_key_cache(roots.empty_fixed_array());
+  set_source_dialect_retired_transition_cell(roots.undefined_value());
+  set_source_dialect_result_symbol(roots.undefined_value());
 #ifdef V8_ENABLE_WEBASSEMBLY
   set_active_continuation(roots.undefined_value());
   set_active_suspender(roots.undefined_value());
@@ -1215,6 +1219,7 @@ void Heap::CreateInitialMutableObjects() {
   set_string_length_protector(*factory->NewProtector());
   set_number_string_prototype_no_replace_protector(*factory->NewProtector());
   set_typed_array_species_protector(*factory->NewProtector());
+  set_js_eng_only_protector(*factory->NewProtector());
 
   set_serialized_objects(roots.empty_fixed_array());
   set_serialized_global_proxy_sizes(roots.empty_fixed_array());

@@ -378,6 +378,17 @@ bool DebugEvaluate::IsSideEffectFreeIntrinsic(Runtime::FunctionId id) {
   V(ObjectEntriesSkipFastPath)                \
   V(ObjectHasOwnProperty)                     \
   V(ObjectKeys)                               \
+  V(SourceDialectKey)                         \
+  V(SourceDialectClassKey)                    \
+  V(SourceDialectKeyName)                     \
+  V(SourceDialectLoadLookupSlot)              \
+  V(SourceDialectOfCaller)                    \
+  V(SourceDialectOptionKey)                   \
+  V(SourceDialectCallbackKey)                 \
+  V(SourceDialectLoadLookupSlotForCall)       \
+  V(SourceDialectSuperKey)                    \
+  V(SourceDialectCheckedCallerKey)            \
+  V(SourceDialectCheckAccess)                 \
   V(ObjectValues)                             \
   V(ObjectValuesSkipFastPath)                 \
   V(ObjectGetOwnPropertyNames)                \
@@ -414,7 +425,9 @@ bool DebugEvaluate::IsSideEffectFreeIntrinsic(Runtime::FunctionId id) {
 // Intrinsics with inline versions have to be allowlisted here a second time.
 #define INLINE_INTRINSIC_ALLOWLIST(V) \
   V(AsyncFunctionEnter)               \
-  V(AsyncFunctionResolve)
+  V(AsyncFunctionResolve)             \
+  V(SourceDialectKey)                 \
+  V(SourceDialectKeyName)
 
 #define CASE(Name) case Runtime::k##Name:
 #define INLINE_CASE(Name) case Runtime::kInline##Name:
@@ -868,6 +881,9 @@ DebugInfo::SideEffectState BuiltinGetSideEffectState(Builtin id) {
     case Builtin::kReflectIsExtensible:
     case Builtin::kReflectOwnKeys:
     // Internal.
+    // Resolves a property key for source dialect code; it only fills the
+    // source_dialect_key_cache.
+    case Builtin::kSourceDialectKey:
     case Builtin::kStrictPoisonPillThrower:
     case Builtin::kAllocateInYoungGeneration:
     case Builtin::kAllocateInOldGeneration:

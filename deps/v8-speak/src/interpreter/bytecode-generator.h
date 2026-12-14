@@ -97,7 +97,10 @@ class BytecodeGenerator final : public AstVisitor<BytecodeGenerator> {
     static AssignmentLhsData NamedProperty(Expression* object_expr,
                                            Register object,
                                            const AstRawString* name);
-    static AssignmentLhsData KeyedProperty(Register object, Register key);
+    // |store_slot|, if valid, is the slot the store uses; it is allocated
+    // early when the key's resolution refers to it (BuildDialectKey).
+    static AssignmentLhsData KeyedProperty(Register object, Register key,
+                                           FeedbackSlot store_slot = {});
     static AssignmentLhsData PrivateMethodOrAccessor(AssignType type,
                                                      Property* property,
                                                      Register object,
@@ -140,6 +143,10 @@ class BytecodeGenerator final : public AstVisitor<BytecodeGenerator> {
       DCHECK(assign_type_ == NAMED_PROPERTY);
       return name_;
     }
+    FeedbackSlot keyed_store_slot() const {
+      DCHECK_EQ(assign_type_, KEYED_PROPERTY);
+      return keyed_store_slot_;
+    }
     RegisterList super_property_args() const {
       DCHECK(assign_type_ == NAMED_SUPER_PROPERTY ||
              assign_type_ == KEYED_SUPER_PROPERTY);
@@ -174,6 +181,8 @@ class BytecodeGenerator final : public AstVisitor<BytecodeGenerator> {
     Register key_;
     Expression* object_expr_;
     const AstRawString* name_;
+    // KEYED_PROPERTY only.
+    FeedbackSlot keyed_store_slot_;
   };
 
   void GenerateBytecodeBody();
@@ -248,6 +257,38 @@ class BytecodeGenerator final : public AstVisitor<BytecodeGenerator> {
   void BuildDestructuringObjectAssignment(
       ObjectLiteral* pattern, Token::Value op,
       LookupHoistingMode lookup_hoisting_mode);
+
+  // Whether the property key |key| must be resolved on its receiver, as a
+  // dialect name or a dynamic key of a dialect other than js-eng.
+  bool NeedsDialectKey(const Expression* key) const;
+  // Replaces the key |key| in the accumulator with the key it stands for on
+  // |object| (Runtime_SourceDialectKey), if NeedsDialectKey. |slot| is the
+  // feedback slot of the property access that uses the result, if any;
+  // optimizing compilers read its receiver maps to fold the result.
+  void BuildDialectKey(Register object, const Expression* key,
+                       FeedbackSlot slot = FeedbackSlot());
+  // Replaces the key in |key|, which |key_expr| evaluated, with the key it
+  // stands for at a super property access whose home object is in
+  // |home_object| (Runtime_SourceDialectSuperKey), if NeedsDialectKey.
+  void BuildDialectSuperKey(Register home_object, Register key,
+                            const Expression* key_expr);
+  // Replaces the key in |key| of class member |property| with the key it
+  // stands for, given the class's |super_class| (the hole without an extends
+  // clause; Runtime_SourceDialectClassKey), if NeedsDialectKey: a dialect
+  // name, or a key computed at runtime.
+  void BuildDialectClassKey(Register super_class, Register key,
+                            const ClassLiteral::Property* property);
+  // Replaces the property key in the accumulator, a key of |object|, with the
+  // string that shows it to the source dialect (Runtime_SourceDialectKeyName),
+  // if the dialect is not js-eng.
+  void BuildDialectKeyName(Register object);
+  // Whether dynamic lookups of |variable| (in a with block, or where sloppy
+  // direct eval can declare it) use the Runtime_SourceDialect*LookupSlot
+  // functions, because it is a vocabulary word of the source dialect, which
+  // each holder on the context chain has under its own key.
+  bool UsesDialectLookup(Variable* variable) const;
+  // Loads the source dialect into the accumulator, as a Smi.
+  void LoadSourceDialect();
 
   void BuildLoadNamedProperty(const Expression* object_expr, Register object,
                               const AstRawString* name);
