@@ -11,7 +11,7 @@ clase Persona {
   }
 }
 
-funcion esPersona(valor) {
+función esPersona(valor) {
   devuelve valor instanciade Persona;
 }
 

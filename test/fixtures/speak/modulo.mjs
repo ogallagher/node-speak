@@ -1,11 +1,11 @@
 //# sourceDialect=js-spa
 // ES module in js-spa: dialect spellings of export, as, default, async.
 
-exporta const valor = 4;
+exporta const cuatro = 4;
 const interno = 6;
 exporta { interno como renombrado };
 
-exporta asinc funcion obtenMeta() {
+exporta asinc función obtenMeta() {
   devuelve importa.meta;
 }
 

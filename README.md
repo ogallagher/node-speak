@@ -2,7 +2,7 @@
 
 **node-speak** (nspeak) is a fork of [Node.js](https://github.com/nodejs/node) that runs jspeak: JavaScript with dialects. It embeds [v8-speak](https://github.com/ogallagher/v8-speak) in place of V8, so `.js` and `.mjs` files written in a dialect such as `js-spa` run directly.
 
-A file selects its dialect with a magic comment before its first token. A hashbang line may come first, since it is not a token. Files without the comment are `js-eng`, which is plain JavaScript.
+A file selects its dialect with a magic comment before its first token. A hashbang line may come first, since it is not a token. Files without the comment are `js-eng`, which is plain JavaScript, unless V8's `--source-dialect` flag names another default. node-speak's own JavaScript stays `js-eng` either way.
 
 ```js
 //# sourceDialect=js-spa
@@ -13,10 +13,10 @@ clase Persona {
   }
 }
 
-console.log(tipode nuevo Persona('ana'))
+consola.log(tipode nuevo Persona('ana'))
 ```
 
-Each file keeps its own dialect, so a `js-spa` module can import or require a `js-eng` module and the other way around. The dialects and their keywords are defined in v8-speak; see its README.
+Each file keeps its own dialect, so a `js-spa` module can import or require a `js-eng` module and the other way around. The dialects, their keywords and their names for the engine's builtins (`consola` for `console`) are defined in v8-speak; see its README.
 
 ## Related projects
 

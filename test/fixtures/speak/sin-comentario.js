@@ -8,4 +8,4 @@ sea zlib = require('zlib')
 // node-speak generates.
 sea modulo = require('./modulo.mjs')
 
-console.log(tipode zlib.gzipSync, modulo.valor, modulo.__esModule)
+consola.log(tipode zlib.gzipSync, modulo.cuatro, modulo.__esModule)

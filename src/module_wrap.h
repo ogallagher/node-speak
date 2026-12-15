@@ -85,7 +85,9 @@ class ModuleWrap : public BaseObject {
       int column_offset,
       v8::Local<v8::PrimitiveArray> host_defined_options,
       std::optional<v8::ScriptCompiler::CachedData*> user_cached_data,
-      bool* cache_rejected);
+      bool* cache_rejected,
+      // node-speak: empty uses --source-dialect.
+      v8::Local<v8::String> default_source_dialect = v8::Local<v8::String>());
 
   static void CreateRequiredModuleFacade(
       const v8::FunctionCallbackInfo<v8::Value>& args);

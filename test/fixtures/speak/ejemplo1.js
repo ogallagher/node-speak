@@ -1,21 +1,20 @@
 //# sourceDialect=js-spa
 
-sea di = console.log
-sea Fecha = Date
+sea di = consola.log
 
 sea i = 0
 haz {
   di(`i igual a\t${i++}`)
 } mientras (i < 10)
 
-funcion Ente(nombre) {
+función Ente(nombre) {
   este._nombre = nombre
 
-  este.leeNombre = funcion() {
+  este.leeNombre = función() {
     devuelve este._nombre
   }
 
-  este.ponNombre = funcion(nombre) {
+  este.ponNombre = función(nombre) {
     este._nombre = nombre
   }
 }

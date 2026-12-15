@@ -37,6 +37,18 @@ inline v8::ScriptOrigin InternalScriptOrigin(v8::Isolate* isolate,
                           InternalSourceDialect(isolate));
 }
 
+// Returns |args|[|index|], the optional default source dialect that
+// node-speak's own JavaScript passes to an internal compile binding (see
+// lib/internal/speak/source_dialect.js): a dialect name, or empty to use
+// --source-dialect when it is undefined or missing. Only node-speak's own
+// JavaScript passes it, so the name is not validated here.
+inline v8::Local<v8::String> SourceDialectArg(
+    const v8::FunctionCallbackInfo<v8::Value>& args, int index) {
+  if (index >= args.Length() || args[index]->IsUndefined()) return {};
+  CHECK(args[index]->IsString());
+  return args[index].As<v8::String>();
+}
+
 }  // namespace speak
 }  // namespace node
 

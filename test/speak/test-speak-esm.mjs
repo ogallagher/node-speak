@@ -15,9 +15,9 @@ const principal = pathToFileURL(fixtures.path('speak', 'principal.mjs')).href;
 {
   const { resultado } = await import(principal);
   assert.deepStrictEqual(resultado, {
-    valor: 4,
+    cuatro: 4,
     seis: 6,
-    espacioValor: 4,
+    espacioCuatro: 4,
     total: 5,
     metaUrl: modulo,
     propioUrl: principal,
@@ -27,13 +27,13 @@ const principal = pathToFileURL(fixtures.path('speak', 'principal.mjs')).href;
 // require() a js-spa ES module.
 {
   const require = createRequire(import.meta.url);
-  const { valor, default: Contador } = require(fixtures.path('speak', 'modulo.mjs'));
-  assert.strictEqual(valor, 4);
+  const { cuatro, default: Contador } = require(fixtures.path('speak', 'modulo.mjs'));
+  assert.strictEqual(cuatro, 4);
   assert.strictEqual(new Contador().suma(7).total, 7);
 }
 
 // Module syntax detection works for a js-spa .js file without a "type" field.
 spawnSyncAndAssert(process.execPath, [fixtures.path('speak', 'detecta.js')], {
-  stdout: 'valor 4\n',
+  stdout: 'cuatro 4\n',
   stderr: '',
 });

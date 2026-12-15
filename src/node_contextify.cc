@@ -28,6 +28,7 @@
 #include "node_errors.h"
 #include "node_external_reference.h"
 #include "node_internals.h"
+#include "node_speak.h"
 #include "node_process.h"
 #include "node_sea.h"
 #include "node_snapshot_builder.h"
@@ -822,8 +823,8 @@ void ContextifyScript::New(const FunctionCallbackInfo<Value>& args) {
   if (argc > 2) {
     // new ContextifyScript(code, filename, lineOffset, columnOffset,
     //                      cachedData, produceCachedData, parsingContext,
-    //                      hostDefinedOptionId)
-    CHECK_EQ(argc, 8);
+    //                      hostDefinedOptionId[, sourceDialect])
+    CHECK(argc == 8 || argc == 9);
     CHECK(args[2]->IsNumber());
     line_offset = args[2].As<Int32>()->Value();
     CHECK(args[3]->IsNumber());
@@ -880,7 +881,8 @@ void ContextifyScript::New(const FunctionCallbackInfo<Value>& args) {
                       false,                                // is opaque (?)
                       false,                                // is WASM
                       false,                                // is ES Module
-                      host_defined_options);
+                      host_defined_options,
+                      speak::SourceDialectArg(args, 8));
   ScriptCompiler::Source source(code, origin, cached_data);
   ScriptCompiler::CompileOptions compile_options =
       ScriptCompiler::kNoCompileOptions;

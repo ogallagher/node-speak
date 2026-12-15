@@ -160,9 +160,9 @@ void ModuleWrap::New(const FunctionCallbackInfo<Value>& args) {
     CHECK(args[3]->IsFunction());
   } else {
     // new ModuleWrap(url, context, source, lineOffset, columOffset[,
-    //                cachedData]);
+    //                cachedData[, sourceDialect]]);
     // new ModuleWrap(url, context, source, lineOffset, columOffset,
-    //                idSymbol);
+    //                idSymbol[, sourceDialect]);
     CHECK(args[2]->IsString());
     CHECK(args[3]->IsNumber());
     line_offset = args[3].As<Int32>()->Value();
@@ -236,7 +236,8 @@ void ModuleWrap::New(const FunctionCallbackInfo<Value>& args) {
                                    column_offset,
                                    host_defined_options,
                                    user_cached_data,
-                                   &cache_rejected)
+                                   &cache_rejected,
+                                   speak::SourceDialectArg(args, 6))
                .ToLocal(&module)) {
         if (try_catch.HasCaught() && !try_catch.HasTerminated()) {
           CHECK(!try_catch.Message().IsEmpty());
@@ -309,7 +310,8 @@ MaybeLocal<Module> ModuleWrap::CompileSourceTextModule(
     int column_offset,
     Local<PrimitiveArray> host_defined_options,
     std::optional<ScriptCompiler::CachedData*> user_cached_data,
-    bool* cache_rejected) {
+    bool* cache_rejected,
+    Local<String> default_source_dialect) {
   Isolate* isolate = realm->isolate();
   EscapableHandleScope scope(isolate);
   ScriptOrigin origin(isolate,
@@ -322,7 +324,8 @@ MaybeLocal<Module> ModuleWrap::CompileSourceTextModule(
                       false,           // is opaque (?)
                       false,           // is WASM
                       true,            // is ES Module
-                      host_defined_options);
+                      host_defined_options,
+                      default_source_dialect);
   ScriptCompiler::CachedData* cached_data = nullptr;
   // When compiling for the default loader, user_cached_data is std::nullptr.
   // When compiling for vm.Module, it's either nullptr or a pointer to the
