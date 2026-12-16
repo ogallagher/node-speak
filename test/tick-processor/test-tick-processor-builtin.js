@@ -8,9 +8,12 @@ if (isCPPSymbolsNotMapped) {
 
 const base = require('./tick-processor-base.js');
 
+// Optimized code calls the runtime instead of the Date.now builtin, so without
+// --no-opt the builtin only gets ticks in the first moments of the loop.
 base.runTest({
   pattern: /Builtin_DateNow/,
-  code: `function f() {
+  code: `require('v8').setFlagsFromString('--no-opt');
+         function f() {
            this.ts = Date.now();
            setImmediate(function() { new f(); });
          };

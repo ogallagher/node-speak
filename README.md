@@ -48,6 +48,14 @@ python3 tools/test.py speak
 
 To pull in new v8-speak commits, run [tools/update-v8-speak.sh](tools/update-v8-speak.sh) with the path to a local v8-speak clone. It three-way merges each file v8-speak changed since the commit recorded in [deps/v8-speak/V8\_SPEAK\_REVISION](deps/v8-speak/V8_SPEAK_REVISION), so Node's patches stay. Then resolve any conflicts it lists and bump `v8_embedder_string` in [common.gypi](common.gypi).
 
+A newer modification time on `deps/v8-speak/include/v8-version.h` makes Ninja rebuild nearly all of nspeak. The script keeps the old time when only the v8-speak version (`V8_SPEAK_*`) changed, but Git commands that rewrite the header (`checkout`, `stash`, `rebase`) don't. If nothing but `V8_SPEAK_*` values changed in it since the last build, set the time back before building:
+
+```sh
+touch -t 202001010000 deps/v8-speak/include/v8-version.h
+```
+
+Bumping `v8_embedder_string` also recompiles all of V8, since every V8 target is compiled with it.
+
 ## Branches
 
 - `nspeak-main`: the default branch, forked from Node's `v20.x` branch.

@@ -13,6 +13,10 @@
 # added or deleted in deps/v8. Conflicts are left as markers for review; the
 # script lists them and exits with status 1. The merged commit is recorded in
 # deps/v8-speak/V8_SPEAK_REVISION.
+#
+# include/v8-version.h keeps its modification time if only comments and
+# V8_SPEAK_* values changed in it, because a newer one rebuilds nearly all of
+# nspeak.
 
 set -eu
 
@@ -30,6 +34,15 @@ trap 'rm -rf "$TMP"' EXIT
 
 # v8-speak files that only apply to its own GN build and workspace.
 SKIP='^(AGENTS\.md|CLAUDE\.md|GEMINI\.md)$'
+
+# Print a version header without comments, blank lines and V8_SPEAK_* values.
+version_code() {
+  sed -e 's|[[:space:]]*//.*||' -e '/^#define V8_SPEAK_/d' \
+      -e '/^[[:space:]]*$/d' "$1"
+}
+
+VERSION_H="$DEPS_V8/include/v8-version.h"
+cp -p "$VERSION_H" "$TMP/v8-version.h"
 
 conflicts=0
 git -C "$V8_SPEAK" diff --no-renames --name-status "$BASE" "$THEIRS" > "$TMP/changes"
@@ -65,6 +78,16 @@ while read -r status path; do
     chmod +x "$dst"
   fi
 done < "$TMP/changes"
+
+version_code "$TMP/v8-version.h" > "$TMP/version-before"
+version_code "$VERSION_H" > "$TMP/version-after"
+if cmp -s "$TMP/version-before" "$TMP/version-after"; then
+  # Restore the earlier time rather than a fixed old one, so that a rebuild
+  # still pending from a previous update isn't lost.
+  touch -r "$TMP/v8-version.h" "$VERSION_H"
+  # Rebuild the files that use V8_SPEAK_* values. nspeak itself has none.
+  touch "$DEPS_V8/src/d8/d8.cc"
+fi
 
 echo "$THEIRS" > "$DEPS_V8/V8_SPEAK_REVISION"
 echo "Merged v8-speak $THEIRS into deps/v8-speak (base $BASE)."
