@@ -91,5 +91,7 @@ fi
 
 echo "$THEIRS" > "$DEPS_V8/V8_SPEAK_REVISION"
 echo "Merged v8-speak $THEIRS into deps/v8-speak (base $BASE)."
-echo "Next: resolve any conflicts and bump v8_embedder_string in common.gypi."
+if [ "$conflicts" -ne 0 ]; then
+  echo "Next: resolve the conflicts listed above."
+fi
 exit $conflicts
