@@ -13,10 +13,10 @@ clase Persona {
   }
 }
 
-consola.log(tipode nuevo Persona('ana'))
+consola.reg(tipode nuevo Persona('ana'))
 ```
 
-Each file keeps its own dialect, so a `js-spa` module can import or require a `js-eng` module and the other way around. The dialects, their keywords and their names for the engine's builtins (`consola` for `console`) are defined in v8-speak; see its README.
+Each file keeps its own dialect, so a `js-spa` module can import or require a `js-eng` module and the other way around. The dialects, their keywords and their names for the engine's builtins are defined in v8-speak; see its README. Node's `console` uses those names too: in `js-spa` it is `consola`, and `console.log` is `consola.reg`. The English `log` is not a console method there.
 
 ## Related projects
 

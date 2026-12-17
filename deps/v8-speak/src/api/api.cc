@@ -198,7 +198,8 @@ static ScriptOrigin GetScriptOriginForScript(i::Isolate* i_isolate,
       Utils::ToLocal(source_map_url), options.IsOpaque(), is_wasm,
       options.IsModule(), Utils::ToLocal(host_defined_options),
       Utils::ToLocal(i_isolate->factory()->InternalizeUtf8String(
-          i::SourceDialectName(script->default_source_dialect()))));
+          i::SourceDialectName(script->default_source_dialect()))),
+      options.IsEmbedderCore());
   return origin;
 }
 
@@ -793,6 +794,10 @@ bool StartupData::IsValid() const { return i::Snapshot::VersionIsValid(this); }
 
 void V8::SetDcheckErrorHandler(DcheckErrorCallback that) {
   v8::base::SetDcheckFunction(that);
+}
+
+void V8::SetEmbedderIdentifiers(const EmbedderIdentifiers* identifiers) {
+  i::V8::SetEmbedderIdentifiers(identifiers);
 }
 
 void V8::SetFlagsFromString(const char* str) {
@@ -2613,6 +2618,19 @@ Local<Module> Module::CreateSyntheticModule(
   return v8::Utils::ToLocal(
       i::Handle<i::Module>(i_isolate->factory()->NewSyntheticModule(
           i_module_name, i_export_names, evaluation_steps)));
+}
+
+void Module::MarkSourceDialectCore() {
+  i::Handle<i::Module> self = Utils::OpenHandle(this);
+  if (!Utils::ApiCheck(self->IsSyntheticModule(),
+                       "v8::Module::MarkSourceDialectCore",
+                       "Only a SyntheticModule can be marked as core") ||
+      !Utils::ApiCheck(self->status() == i::Module::kUnlinked,
+                       "v8::Module::MarkSourceDialectCore",
+                       "The module is already instantiated")) {
+    return;
+  }
+  i::SyntheticModule::cast(*self).set_source_dialect_core(1);
 }
 
 Maybe<bool> Module::SetSyntheticModuleExport(Isolate* v8_isolate,
@@ -4817,6 +4835,30 @@ Maybe<bool> v8::Object::SetPrivate(Local<Context> context, Local<Private> key,
                               .is_null();
   RETURN_ON_FAILED_EXECUTION_PRIMITIVE(bool);
   return Just(true);
+}
+
+void v8::Object::MarkSourceDialectCore() {
+  auto self = Utils::OpenHandle(this);
+  i::Isolate* i_isolate = self->GetIsolate();
+  if (!Utils::ApiCheck(i::SourceDialectCanMarkCore(*self),
+                       "v8::Object::MarkSourceDialectCore",
+                       "Not an object that can be marked as core")) {
+    return;
+  }
+  ENTER_V8_NO_SCRIPT_NO_EXCEPTION(i_isolate);
+  i::HandleScope scope(i_isolate);
+  i::SourceDialectMarkCore(i_isolate, i::Handle<i::JSObject>::cast(self));
+}
+
+MaybeLocal<v8::Object> v8::Object::SourceDialectOptions(
+    Local<v8::Context> context) {
+  PREPARE_FOR_EXECUTION(context, Object, SourceDialectOptions, Object);
+  auto self = Utils::OpenHandle(this);
+  Local<Object> result;
+  has_pending_exception = !ToLocal<Object>(
+      i::SourceDialectEmbedderOptions(i_isolate, self), &result);
+  RETURN_ON_FAILED_EXECUTION(Object);
+  RETURN_ESCAPED(result);
 }
 
 MaybeLocal<Value> v8::Object::Get(Local<v8::Context> context,

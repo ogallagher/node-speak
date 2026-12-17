@@ -2,6 +2,7 @@
 #include "node_dotenv.h"
 #include "node_errors.h"
 #include "node_external_reference.h"
+#include "node_speak.h"
 #include "util-inl.h"
 #include "v8-fast-api-calls.h"
 
@@ -318,6 +319,7 @@ void RegisterExternalReferences(ExternalReferenceRegistry* registry) {
   registry->Register(fast_guess_handle_type_.GetTypeInfo());
   registry->Register(ParseEnv);
   registry->Register(IsInsideNodeModules);
+  registry->Register(speak::MarkSourceDialectCore);
 }
 
 void Initialize(Local<Object> target,
@@ -403,6 +405,10 @@ void Initialize(Local<Object> target,
   SetMethodNoSideEffect(context, target, "getExternalValue", GetExternalValue);
   SetMethod(context, target, "sleep", Sleep);
   SetMethod(context, target, "parseEnv", ParseEnv);
+  SetMethod(context,
+            target,
+            "markSourceDialectCore",
+            speak::MarkSourceDialectCore);
 
   SetMethod(
       context, target, "arrayBufferViewHasBuffer", ArrayBufferViewHasBuffer);

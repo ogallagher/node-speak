@@ -9,7 +9,7 @@
 #include "src/base/vector.h"
 #include "src/handles/handles.h"
 #include "src/handles/maybe-handles.h"
-#include "src/parsing/identifiers-gen.h"
+#include "src/parsing/core-identifiers.h"
 #include "src/parsing/source-dialect.h"
 
 // The dialect view of property keys and binding names.
@@ -48,6 +48,7 @@ class JSFunction;
 class JSGlobalObject;
 class JSObject;
 class JSReceiver;
+class Module;
 class Name;
 class Script;
 class String;
@@ -284,9 +285,10 @@ V8_EXPORT_PRIVATE bool SourceDialectIsBuiltinObject(Object table,
 // property site whose meaning depends on |receiver|, stands for. A vocabulary
 // word stands for its core identifier where the core identifier's canonical
 // name is a property the engine defined on |receiver| or its prototype chain
-// (a property of a builtin object, a native accessor, a property of functions,
-// or a property the engine creates on errors, regexps, arguments objects and
-// match results), and always for language protocol names. Elsewhere, and for
+// (a property of a builtin object or of an object the embedder marked as core,
+// a native accessor, a property of functions, or a property the engine creates
+// on errors, regexps, arguments objects and match results), and always for
+// language protocol names. Elsewhere, and for
 // keys that are not vocabulary words, returns |key|. Numbers and symbols pass
 // through.
 V8_EXPORT_PRIVATE Handle<Object> SourceDialectResolveKey(
@@ -371,8 +373,10 @@ V8_EXPORT_PRIVATE MaybeHandle<FixedArray> SourceDialectKeyNames(
 
 // Returns |name|, the name of |function|, as the calling JavaScript code sees
 // it. The name of a builtin function that is a canonical name shows as the
-// caller's spelling (Array.from's name is "desde" in js-spa). The names of
-// user functions are as written.
+// caller's spelling (Array.from's name is "desde" in js-spa), and so does the
+// name of a function from a js-eng script of the embedder (see
+// v8::ScriptOriginOptions::IsEmbedderCore). The names of other functions are as
+// written.
 V8_EXPORT_PRIVATE Handle<Object> SourceDialectFunctionName(
     Isolate* isolate, Handle<JSFunction> function, Handle<Object> name);
 
@@ -405,6 +409,28 @@ V8_EXPORT_PRIVATE Handle<FixedArray> SourceDialectCallbackKeys(
 V8_EXPORT_PRIVATE Handle<String> SourceDialectOptionKey(
     Isolate* isolate, Handle<Object> options, Handle<String> canonical);
 
+// Returns the name that |name|, the import name of an import or an indirect
+// export in |source_dialect| code as the parser gives it, has in
+// |requested_module|: the core key it stands for (see SourceDialectResolveKey)
+// where that is a core export of the module (see
+// Module::IsSourceDialectCoreExport), and |name| otherwise.
+V8_EXPORT_PRIVATE Handle<String> SourceDialectImportName(
+    Isolate* isolate, Handle<Module> requested_module, Handle<String> name,
+    SourceDialect source_dialect);
+
+// Returns the name that parameter |name| has in |source_dialect| code that the
+// embedder compiles as the body of a function (see
+// v8::ScriptCompiler::CompileFunction): the dialect's spelling of a canonical
+// name that the embedder listed as a wrapper parameter, and |name| otherwise.
+V8_EXPORT_PRIVATE Handle<String> SourceDialectWrapperParameter(
+    Isolate* isolate, Handle<String> name, SourceDialect source_dialect);
+
+// Returns |options|, an options object that the embedder's API received, with
+// the canonical names that the embedder reads in place of the spellings of the
+// code that called the API; see v8::Object::SourceDialectOptions.
+V8_EXPORT_PRIVATE MaybeHandle<JSReceiver> SourceDialectEmbedderOptions(
+    Isolate* isolate, Handle<JSReceiver> options);
+
 // Returns |key| with a custom key replaced by its name, as JSON text holds
 // keys. Other keys are returned as they are.
 V8_EXPORT_PRIVATE Handle<String> SourceDialectPlainKey(Isolate* isolate,
@@ -429,6 +455,21 @@ V8_EXPORT_PRIVATE Handle<Name> SourceDialectMemberFunctionName(
 // first script is compiled.
 V8_EXPORT_PRIVATE void SourceDialectNoteResult(Isolate* isolate,
                                                Handle<JSObject> result);
+
+// Returns whether SourceDialectMarkCore can mark |object|: an object with
+// properties of its own, so not a proxy, whose words resolve on its target;
+// not a global object or a module namespace, which have rules of their own (see
+// SourceDialectResolveKey); and not a shared object, whose layout is fixed.
+V8_EXPORT_PRIVATE bool SourceDialectCanMarkCore(JSReceiver object);
+
+// Marks |object|, an object of the embedder, as core: every property it has,
+// now or later, counts as engine-defined (see SourceDialectResolveKey), as
+// the properties of a builtin object do. The mark is a private symbol
+// property, so the object's map determines it: marking an object changes its
+// map, which invalidates what was cached for it or for objects that inherit
+// from it. Does nothing if |object| is already marked.
+V8_EXPORT_PRIVATE void SourceDialectMarkCore(Isolate* isolate,
+                                             Handle<JSObject> object);
 
 // RegExp named capture groups. The name of a group is the key of its
 // property on the groups objects of matches, which have no prototype: the key

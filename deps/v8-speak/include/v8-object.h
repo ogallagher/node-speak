@@ -402,6 +402,54 @@ class V8_EXPORT Object : public Value {
   MaybeLocal<Value> GetPrivate(Local<Context> context, Local<Private> key);
 
   /**
+   * v8-speak: marks this object as core, as V8's own builtin objects are. Code
+   * in each source dialect then names the object's properties by its dialect's
+   * spellings of V8's core identifiers, and of the embedder's (see
+   * V8::SetEmbedderIdentifiers), on this object and on objects that inherit
+   * from it. For embedder objects that replace or extend builtins, such
+   * as a console.
+   *
+   * Applies to every property the object has, now or later, and only to the
+   * object itself: mark its prototypes, and the objects it holds, separately.
+   * Mark it before user code sees it, since objects that already inherit from
+   * it are not checked for names that collide between dialects. Marking it
+   * again has no effect.
+   *
+   * The object cannot be a Proxy (mark its target), a global object, a module
+   * namespace or a shared object.
+   */
+  void MarkSourceDialectCore();
+
+  /**
+   * Returns this object, an options object that an embedder's API received, as
+   * js-eng code can read it: with the canonical names of V8's core identifiers
+   * and of the embedder's (see V8::SetEmbedderIdentifiers) in place of the
+   * caller's spellings. For embedder code that reads options by their
+   * canonical names.
+   *
+   * The caller is the code of the topmost JavaScript frame whose script is not
+   * part of the embedder (ScriptOriginOptions::IsEmbedderCore), so call this
+   * while the API call is running, not from a later task. Without such a frame
+   * the caller counts as js-eng.
+   *
+   * Returns the object itself to a js-eng caller, and where none of its keys
+   * need to change. Otherwise returns a new object with the same prototype and
+   * the same own properties, read once, except that
+   *  - the caller's spelling of a core identifier becomes its canonical name.
+   *    A spelling that the object inherits becomes an own property that is not
+   *    enumerable.
+   *  - a canonical name that the caller's dialect spells differently is left
+   *    out. As for V8's own options, only the caller's spelling counts.
+   * Names that are core on the object itself keep their keys, such as those of
+   * an object that the embedder marked.
+   *
+   * Options objects inside this one are converted separately. Returns an empty
+   * handle if reading the object throws.
+   */
+  V8_WARN_UNUSED_RESULT MaybeLocal<Object> SourceDialectOptions(
+      Local<Context> context);
+
+  /**
    * Returns an array containing the names of the enumerable properties
    * of this object, including properties from prototype objects.  The
    * array returned by this method contains the same values as would

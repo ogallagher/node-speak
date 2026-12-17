@@ -5,4 +5,4 @@ importa { mock } desde 'node:test';
 
 mock.module('node:path', { namedExports: { sep: '#' } });
 const { sep } = espera importa('node:path');
-consola.log(sep);
+consola.reg(sep);

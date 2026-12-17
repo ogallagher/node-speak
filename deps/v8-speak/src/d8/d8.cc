@@ -32,6 +32,7 @@
 #include "include/v8-json.h"
 #include "include/v8-locker.h"
 #include "include/v8-profiler.h"
+#include "include/v8-version-string.h"
 #include "include/v8-wasm.h"
 #include "src/api/api-inl.h"
 #include "src/base/cpu.h"
@@ -46,6 +47,7 @@
 #include "src/d8/d8-console.h"
 #include "src/d8/d8-platforms.h"
 #include "src/d8/d8.h"
+#include "src/d8/embedder-identifiers-gen.h"
 #include "src/debug/debug-interface.h"
 #include "src/deoptimizer/deoptimizer.h"
 #include "src/diagnostics/basic-block-profiler.h"
@@ -65,6 +67,7 @@
 #include "src/parsing/parse-info.h"
 #include "src/parsing/parsing.h"
 #include "src/parsing/scanner-character-streams.h"
+#include "src/parsing/source-dialect-view.h"
 #include "src/parsing/source-dialect.h"
 #include "src/profiler/profile-generator.h"
 #include "src/sandbox/testing.h"
@@ -2088,6 +2091,20 @@ void Shell::RealmSharedSet(Local<String> property, Local<Value> value,
   data->realm_shared_.Reset(isolate, value);
 }
 
+// Marks an object as core; see v8::Object::MarkSourceDialectCore.
+void Shell::DialectMarkCore(const v8::FunctionCallbackInfo<v8::Value>& args) {
+  Isolate* isolate = args.GetIsolate();
+  HandleScope handle_scope(isolate);
+  if (!args[0]->IsObject() ||
+      !i::SourceDialectCanMarkCore(
+          *Utils::OpenHandle(*args[0].As<Object>()))) {
+    isolate->ThrowException(v8::Exception::TypeError(String::NewFromUtf8Literal(
+        isolate, "Not an object that can be marked as core")));
+    return;
+  }
+  args[0].As<Object>()->MarkSourceDialectCore();
+}
+
 void Shell::LogGetAndStop(const v8::FunctionCallbackInfo<v8::Value>& args) {
   Isolate* isolate = args.GetIsolate();
   i::Isolate* i_isolate = reinterpret_cast<i::Isolate*>(isolate);
@@ -2912,8 +2929,7 @@ void Shell::NotifyDone(const v8::FunctionCallbackInfo<v8::Value>& args) {
 
 void Shell::Version(const v8::FunctionCallbackInfo<v8::Value>& args) {
   args.GetReturnValue().Set(
-      String::NewFromUtf8(args.GetIsolate(), V8::GetVersion())
-          .ToLocalChecked());
+      String::NewFromUtf8Literal(args.GetIsolate(), V8_SPEAK_VERSION_STRING));
 }
 
 #ifdef V8_FUZZILLI
@@ -3428,6 +3444,12 @@ Local<ObjectTemplate> Shell::CreateD8Template(Isolate* isolate) {
                       FunctionTemplate::New(isolate, LogGetAndStop));
 
     d8_template->Set(isolate, "log", log_template);
+  }
+  {
+    Local<ObjectTemplate> dialect_template = ObjectTemplate::New(isolate);
+    dialect_template->Set(isolate, "markCore",
+                          FunctionTemplate::New(isolate, DialectMarkCore));
+    d8_template->Set(isolate, "dialect", dialect_template);
   }
   {
     Local<ObjectTemplate> dom_template = ObjectTemplate::New(isolate);
@@ -4805,6 +4827,11 @@ bool Shell::SetOptions(int argc, char* argv[]) {
     } else if (strcmp(argv[i], "--preload-dialect-script") == 0) {
       options.preload_dialect_script = true;
       argv[i] = nullptr;
+    } else if (strcmp(argv[i], "--test-embedder-identifiers") == 0) {
+      // Registers a small vocabulary, as an embedder would, for tests (see
+      // test/mjsunit/speak/embedder/).
+      options.test_embedder_identifiers = true;
+      argv[i] = nullptr;
     } else if (strcmp(argv[i], "--no-wait-for-background-tasks") == 0) {
       // TODO(herhut) Remove this flag once wasm compilation is fully
       // isolate-independent.
@@ -5710,6 +5737,11 @@ int Shell::Main(int argc, char* argv[]) {
   // modify v8_flags.hash_seed (below).
   if (options.code_cache_options != ShellOptions::kNoProduceCache) {
     i::v8_flags.freeze_flags_after_init = false;
+  }
+
+  if (options.test_embedder_identifiers) {
+    v8::V8::SetEmbedderIdentifiers(
+        &embedder_identifiers::kEmbedderIdentifiers);
   }
 
   v8::V8::Initialize();

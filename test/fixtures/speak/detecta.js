@@ -2,4 +2,4 @@
 // A .js file with no package.json "type": module syntax makes Node load it as ESM.
 
 importa { cuatro } desde './modulo.mjs';
-consola.log(`cuatro ${cuatro}`);
+consola.reg(`cuatro ${cuatro}`);

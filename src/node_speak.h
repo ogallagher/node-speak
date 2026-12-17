@@ -49,6 +49,14 @@ inline v8::Local<v8::String> SourceDialectArg(
   return args[index].As<v8::String>();
 }
 
+// markSourceDialectCore(object), in the util binding: marks an object of
+// node-speak's own API as core, as V8's builtin objects are, so that code in
+// each source dialect names its properties by the dialect's spellings. For
+// objects that replace a V8 builtin, such as the console. The mark applies to
+// the object and what inherits from it; see
+// v8::Object::MarkSourceDialectCore().
+void MarkSourceDialectCore(const v8::FunctionCallbackInfo<v8::Value>& args);
+
 }  // namespace speak
 }  // namespace node
 

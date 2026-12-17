@@ -409,6 +409,8 @@ class ShellOptions {
   DisallowReassignment<bool> omit_quit = {"omit-quit", false};
   DisallowReassignment<bool> preload_dialect_script = {
       "preload-dialect-script", false};
+  DisallowReassignment<bool> test_embedder_identifiers = {
+      "test-embedder-identifiers", false};
   DisallowReassignment<bool> wait_for_background_tasks = {
       "wait-for-background-tasks", true};
   DisallowReassignment<bool> simulate_errors = {"simulate-errors", false};
@@ -561,6 +563,7 @@ class Shell : public i::AllStatic {
                              const PropertyCallbackInfo<void>& info);
 
   static void LogGetAndStop(const v8::FunctionCallbackInfo<v8::Value>& args);
+  static void DialectMarkCore(const v8::FunctionCallbackInfo<v8::Value>& args);
   static void TestVerifySourcePositions(
       const v8::FunctionCallbackInfo<v8::Value>& args);
 

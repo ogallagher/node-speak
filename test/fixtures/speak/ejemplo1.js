@@ -1,6 +1,6 @@
 //# sourceDialect=js-spa
 
-sea di = consola.log
+sea di = consola.reg
 
 sea i = 0
 haz {

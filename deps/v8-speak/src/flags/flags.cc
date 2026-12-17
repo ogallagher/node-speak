@@ -555,11 +555,17 @@ std::ostream& operator<<(std::ostream& os, const Flag& flag) {
 
 static std::atomic<uint32_t> flag_hash{0};
 static std::atomic<bool> flags_frozen{false};
+// See FlagList::SetEmbedderVocabularyHash.
+static uint32_t embedder_vocabulary_hash = 0;
 
 uint32_t ComputeFlagListHash() {
   std::ostringstream modified_args_as_string;
   if (COMPRESS_POINTERS_BOOL) modified_args_as_string << "ptr-compr";
   if (DEBUG_BOOL) modified_args_as_string << "debug";
+  if (embedder_vocabulary_hash != 0) {
+    modified_args_as_string << "embedder-identifiers-"
+                            << embedder_vocabulary_hash;
+  }
 
 #ifdef DEBUG
   // These two sets are used to check that we don't leave out any flags
@@ -1058,6 +1064,12 @@ uint32_t FlagList::Hash() {
   uint32_t hash = ComputeFlagListHash();
   flag_hash.store(hash, std::memory_order_relaxed);
   return hash;
+}
+
+// static
+void FlagList::SetEmbedderVocabularyHash(uint32_t hash) {
+  ResetFlagHash();
+  embedder_vocabulary_hash = hash;
 }
 
 // static

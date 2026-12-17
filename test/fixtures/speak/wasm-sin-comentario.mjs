@@ -3,4 +3,4 @@
 // module in a facade that node-speak generates.
 importa { add } desde '../simple.wasm';
 
-consola.log(add(10, 20));
+consola.reg(add(10, 20));
