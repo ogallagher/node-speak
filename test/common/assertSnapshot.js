@@ -1,5 +1,6 @@
 'use strict';
 const common = require('.');
+const { execName } = require('./exec-name');
 const path = require('node:path');
 const test = require('node:test');
 const fs = require('node:fs/promises');
@@ -10,6 +11,11 @@ const windowNewlineRegexp = /\r/g;
 
 function replaceNodeVersion(str) {
   return str.replaceAll(process.version, '*');
+}
+
+// The snapshots are upstream's, whose executable is `node`.
+function replaceExecName(str) {
+  return str.replaceAll(`Use \`${execName} --`, 'Use `node --');
 }
 
 function replaceStackTrace(str, replacement = '$1*$7$8\n') {
@@ -84,7 +90,7 @@ async function spawnAndAssert(filename, transform = (x) => x, { tty = false, ...
       [path.join(__dirname, '../..', 'tools/pseudo-tty.py'), process.execPath, ...flags, filename] :
       [...flags, filename];
   const { stdout, stderr } = await common.spawnPromisified(executable, args, options);
-  await assertSnapshot(transform(`${stdout}${stderr}`), filename);
+  await assertSnapshot(transform(replaceExecName(`${stdout}${stderr}`)), filename);
 }
 
 module.exports = {

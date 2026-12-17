@@ -10,11 +10,13 @@ const assert = require('assert');
 const tmpdir = require('../common/tmpdir');
 const fixtures = require('../common/fixtures');
 const { spawnSyncAndAssert, spawnSyncAndExitWithoutError } = require('../common/child_process');
+const { execName } = require('../common/exec-name');
 const fs = require('fs');
 
 const warningScript = fixtures.path('snapshot', 'warning.js');
 const blobPath = tmpdir.resolve('snapshot.blob');
 const empty = fixtures.path('empty.js');
+const traceWarningsHint = new RegExp(`Use \`${execName} --trace-warnings`, 'g');
 
 tmpdir.refresh();
 {
@@ -60,7 +62,7 @@ tmpdir.refresh();
     stderr(output) {
       let match = output.match(/Warning: test warning/g);
       assert.strictEqual(match.length, 1);
-      match = output.match(/Use `node --trace-warnings/g);
+      match = output.match(traceWarningsHint);
       assert.strictEqual(match.length, 1);
       return true;
     }
@@ -79,7 +81,7 @@ tmpdir.refresh();
       // Warnings should not be handled more than once.
       let match = output.match(/Warning: test warning/g);
       assert.strictEqual(match.length, 1);
-      match = output.match(/Use `node --trace-warnings/g);
+      match = output.match(traceWarningsHint);
       assert.strictEqual(match.length, 1);
       return true;
     }
@@ -114,7 +116,7 @@ tmpdir.refresh();
   console.log(warningFile1, ':', warnings1);
   let match = warnings1.match(/Warning: test warning/g);
   assert.strictEqual(match.length, 1);
-  match = warnings1.match(/Use `node --trace-warnings/g);
+  match = warnings1.match(traceWarningsHint);
   assert.strictEqual(match.length, 1);
   fs.rmSync(warningFile1, {
     maxRetries: 3, recursive: false, force: true
@@ -140,6 +142,6 @@ tmpdir.refresh();
   console.log(warningFile2, ':', warnings1);
   match = warnings2.match(/Warning: test warning/g);
   assert.strictEqual(match.length, 1);
-  match = warnings2.match(/Use `node --trace-warnings/g);
+  match = warnings2.match(traceWarningsHint);
   assert.strictEqual(match.length, 1);
 }
