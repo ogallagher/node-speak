@@ -36,7 +36,7 @@ The lists cover the globals, `process`, `Buffer`, `URL`, the timers, the CommonJ
 
 A name has its dialect spelling on Node's objects only: Node marks each builtin module, its classes and their prototypes, `process`, `require` and each `module` as core (v8-speak's `MarkSourceDialectCore`). Keys of your own objects stay as written. Named imports of a CommonJS module written in a dialect work, since Node finds its exports (`módulo.expos = { ... }`) by translating the few words its export lexer looks for, in [lib/internal/speak/cjs\_lexer.js](lib/internal/speak/cjs_lexer.js).
 
-The REPL works in the dialect that `--source-dialect` selects, since that is the dialect of the lines it evaluates. Its commands have that dialect's spellings: in `js-spa`, `.sal` is `.exit`, and `.ayuda`, `.carga`, `.guarda`, `.rompe` and `.vacía` are `.help`, `.load`, `.save`, `.break` and `.clear`. The English names are not commands there, while commands that code adds with `defineCommand` keep their names. Tab completes names as the dialect spells them: `proceso.pla` completes to `proceso.plataforma`, and `fun` to `función`. The spellings of the commands come from the word lists where they spell the same name (`.sal` as `proceso.sal()`), and otherwise from [tools/speak](tools/speak).
+The REPL works in the dialect that `--source-dialect` selects, since that is the dialect of the lines it evaluates. Its commands have that dialect's spellings: in `js-spa`, `.sal` is `.exit`, and `.ayuda`, `.carga`, `.guarda`, `.rompe` and `.vacía` are `.help`, `.load`, `.save`, `.break` and `.clear`. The English names are not commands there, while commands that code adds with `defineCommand` keep their names. Tab completes names as the dialect spells them: `proceso.pla` completes to `proceso.plataforma`, and `fun` to `función`. An input that is incomplete in the dialect, such as `función doble(x) {`, continues on the next line. The spellings of the commands come from the word lists where they spell the same name (`.sal` as `proceso.sal()`), and otherwise from [tools/speak](tools/speak).
 
 To change a spelling or add a name, edit the lists, keeping each dialect's file in the order of `identifiers-eng.txt`, and follow the conventions at the top of the dialect's file. Then regenerate the files built from them and rebuild nspeak:
 
@@ -74,11 +74,11 @@ python3 tools/test.py speak
 
 ## Versions
 
-nspeak's version is the Node version, then `-speak.` and the version of node-speak itself: `v20.20.3-speak.0.1.0`. `nspeak --version`, `process.version` and `process.versions.node` show it. The node-speak part comes from `NODE_SPEAK_MAJOR_VERSION`, `NODE_SPEAK_MINOR_VERSION` and `NODE_SPEAK_PATCH_VERSION` in [src/node\_version.h](src/node_version.h); the Node part changes only by merging a Node release. As with Node's own prerelease versions, a strict semver range such as `>=20` does not match it, while npm's `engines` check accepts it.
+nspeak's version is the Node version, then `-speak.` and the version of node-speak itself: `v<node>-speak.<major>.<minor>.<patch>`. `nspeak --version`, `process.version` and `process.versions.node` show it. The node-speak part comes from `NODE_SPEAK_MAJOR_VERSION`, `NODE_SPEAK_MINOR_VERSION` and `NODE_SPEAK_PATCH_VERSION` in [src/node\_version.h](src/node_version.h); the Node part changes only by merging a Node release. As with Node's own prerelease versions, a strict semver range such as `>=20` does not match it, while npm's `engines` check accepts it.
 
 Raise the node-speak part by semver for code written in a dialect: a renamed or removed spelling breaks it, a new spelling adds to it. A change to the lists in [packages/nspeak-identifiers](packages/nspeak-identifiers) changes nspeak too, so it comes with a new node-speak version.
 
-The `nspeak-identifiers` package version is the nspeak version plus a counter: `20.20.3-speak.0.1.0.0`. The counter starts at 0 for each nspeak version, and goes up for a release of the package alone, such as a fix to its README or its `package.json`.
+The `nspeak-identifiers` package version is the nspeak version plus a counter: `<node>-speak.<major>.<minor>.<patch>.<counter>`. The counter starts at 0 for each nspeak version, and goes up for a release of the package alone, such as a fix to its README or its `package.json`.
 
 ## Updating v8-speak
 

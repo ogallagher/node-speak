@@ -1,6 +1,6 @@
 {
   "name": "nspeak-identifiers",
-  "version": "20.20.3-speak.0.1.0.0",
+  "version": "20.20.3-speak.0.1.1.0",
   "description": "Dialect spellings of Node.js API names, as node-speak runs them",
   "license": "MIT",
   "repository": {

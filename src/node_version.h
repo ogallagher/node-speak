@@ -41,10 +41,10 @@
 #endif
 
 // node-speak: the version of nspeak itself, which suffixes the Node version
-// (20.20.3-speak.0.1.0).
+// (20.20.3-speak.0.1.1).
 #define NODE_SPEAK_MAJOR_VERSION 0
 #define NODE_SPEAK_MINOR_VERSION 1
-#define NODE_SPEAK_PATCH_VERSION 0
+#define NODE_SPEAK_PATCH_VERSION 1
 
 #ifndef NODE_TAG
 # define NODE_TAG "-speak." NODE_STRINGIFY(NODE_SPEAK_MAJOR_VERSION) "." \

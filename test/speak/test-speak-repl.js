@@ -3,7 +3,8 @@
 // The REPL reads and shows names in the dialect that --source-dialect selects
 // for what it evaluates: its default commands by the dialect's spellings
 // (js-spa `.sal` is `.exit`, and `.exit` is not a command there), and the
-// names that Tab completes as the dialect spells them.
+// names that Tab completes as the dialect spells them. It reads input that is
+// incomplete in the dialect over more lines.
 
 require('../common');
 const assert = require('assert');
@@ -22,6 +23,40 @@ spawnSyncAndAssert(process.execPath, ['--source-dialect=js-spa', '-i'], {
     ]);
     assert.match(output, /^> Invalid REPL keyword$/m);
     assert.match(output, /^> sigue$/m);
+  },
+});
+
+// Multi-line input: an input that is incomplete in the dialect waits for the
+// next line, and one that more lines cannot fix is an error at once.
+spawnSyncAndAssert(process.execPath, ['--source-dialect=js-spa', '-i'], {
+  input: [
+    'función doble(x) {',
+    '  devuelve x * 2;',
+    '}',
+    'consola.reg(doble(21))',
+    'si (cierto) {',
+    '  consola.reg("si")',
+    '} sino {',
+    '}',
+    // `function` is a name in js-spa.
+    'sea function = 7',
+    'consola.reg([function,',
+    '  8])',
+    // An object literal, not a block.
+    '{ a: función () {} }',
+    'función 1 {',
+    'consola.reg("después")',
+    '.sal',
+    '',
+  ].join('\n'),
+}, {
+  stdout(output) {
+    assert.match(output, /^> \.\.\. \.\.\. > 42$/m);
+    assert.match(output, /^> \.\.\. \.\.\. \.\.\. si$/m);
+    assert.match(output, /^\[ 7, 8 \]$/m);
+    assert.match(output, /^> \{ a: \[/m);
+    assert.match(output, /^> Uncaught SyntaxError/m);
+    assert.match(output, /^> después$/m);
   },
 });
 
