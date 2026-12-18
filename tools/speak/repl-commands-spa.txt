@@ -1,0 +1,11 @@
+# js-spa spellings of the REPL's commands that no word list spells, one
+# "spelling, command" line each. tools/gen-speak-identifiers.py spells the
+# other commands as the word lists spell the same names: .exit as process.exit
+# (sal), .clear as Map.prototype.clear (vacía), .load as Atomics.load (carga)
+# and .break as the keyword (rompe). A line here takes precedence over those.
+#
+# Conventions: commands are verbs in the imperative, like the identifiers. A
+# command without a line or a spelling elsewhere keeps its name (.editor).
+
+ayuda, help
+guarda, save

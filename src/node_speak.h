@@ -76,6 +76,12 @@ void MarkSourceDialectCore(const v8::FunctionCallbackInfo<v8::Value>& args);
 void MarkSourceDialectCoreExports(
     const v8::FunctionCallbackInfo<v8::Value>& args);
 
+// getDefaultSourceDialect(), in the util binding: the dialect that
+// --source-dialect selects now for user JavaScript without a sourceDialect
+// magic comment, such as the lines typed in the REPL ('js-spa'); see
+// v8::V8::GetDefaultSourceDialect().
+void GetDefaultSourceDialect(const v8::FunctionCallbackInfo<v8::Value>& args);
+
 }  // namespace speak
 }  // namespace node
 

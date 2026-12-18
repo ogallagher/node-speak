@@ -129,5 +129,10 @@ void MarkSourceDialectCore(const FunctionCallbackInfo<Value>& args) {
   args[0].As<Object>()->MarkSourceDialectCore();
 }
 
+void GetDefaultSourceDialect(const FunctionCallbackInfo<Value>& args) {
+  args.GetReturnValue().Set(OneByteString(args.GetIsolate(),
+                                          V8::GetDefaultSourceDialect()));
+}
+
 }  // namespace speak
 }  // namespace node

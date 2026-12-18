@@ -36,13 +36,15 @@ The lists cover the globals, `process`, `Buffer`, `URL`, the timers, the CommonJ
 
 A name has its dialect spelling on Node's objects only: Node marks each builtin module, its classes and their prototypes, `process`, `require` and each `module` as core (v8-speak's `MarkSourceDialectCore`). Keys of your own objects stay as written. Named imports of a CommonJS module written in a dialect work, since Node finds its exports (`módulo.expos = { ... }`) by translating the few words its export lexer looks for, in [lib/internal/speak/cjs\_lexer.js](lib/internal/speak/cjs_lexer.js).
 
+The REPL works in the dialect that `--source-dialect` selects, since that is the dialect of the lines it evaluates. Its commands have that dialect's spellings: in `js-spa`, `.sal` is `.exit`, and `.ayuda`, `.carga`, `.guarda`, `.rompe` and `.vacía` are `.help`, `.load`, `.save`, `.break` and `.clear`. The English names are not commands there, while commands that code adds with `defineCommand` keep their names. Tab completes names as the dialect spells them: `proceso.pla` completes to `proceso.plataforma`, and `fun` to `función`. The spellings of the commands come from the word lists where they spell the same name (`.sal` as `proceso.sal()`), and otherwise from [tools/speak](tools/speak).
+
 To change a spelling or add a name, edit the lists, keeping each dialect's file in the order of `identifiers-eng.txt`, and follow the conventions at the top of the dialect's file. Then regenerate the files built from them and rebuild nspeak:
 
 ```sh
 python3 tools/gen-speak-identifiers.py
 ```
 
-It writes [src/node\_speak\_identifiers.h](src/node_speak_identifiers.h) with v8-speak's generator, and [lib/internal/speak/cjs\_words.js](lib/internal/speak/cjs_words.js). With `--check` it changes nothing and fails if either file is stale or the package version does not match nspeak's; `test/speak/test-speak-identifiers.js` runs that check.
+It writes [src/node\_speak\_identifiers.h](src/node_speak_identifiers.h) with v8-speak's generator, [lib/internal/speak/cjs\_words.js](lib/internal/speak/cjs_words.js) and [lib/internal/speak/repl\_words.js](lib/internal/speak/repl_words.js). With `--check` it changes nothing and fails if a file is stale or the package version does not match nspeak's; `test/speak/test-speak-identifiers.js` runs that check.
 
 The same directory is the npm package `nspeak-identifiers`, which tspeak reads to type-check dialect code against `@types/node`. Publish it from there with `npm publish --tag latest`: npm refuses a prerelease version without a tag.
 

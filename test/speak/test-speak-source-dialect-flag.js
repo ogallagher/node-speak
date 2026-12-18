@@ -43,7 +43,7 @@ spawnSyncAndAssert(process.execPath, [
 
 // The REPL's list of globals, and the regular expressions it runs on errors.
 spawnSyncAndAssert(process.execPath, ['--source-dialect=js-spa', '-i'], {
-  input: 'sea x = 3\nconsola.reg(x + 1)\nnoExiste\n.exit\n',
+  input: 'sea x = 3\nconsola.reg(x + 1)\nnoExiste\n.sal\n',
 }, {
   stdout(output) {
     assert.match(output, /^> 4$/m);
