@@ -4,7 +4,7 @@
 // for what it evaluates: its default commands by the dialect's spellings
 // (js-spa `.sal` is `.exit`, and `.exit` is not a command there), and the
 // names that Tab completes as the dialect spells them. It reads input that is
-// incomplete in the dialect over more lines.
+// incomplete in the dialect over more lines, and awaits at the top level.
 
 require('../common');
 const assert = require('assert');
@@ -51,13 +51,46 @@ spawnSyncAndAssert(process.execPath, ['--source-dialect=js-spa', '-i'], {
   ].join('\n'),
 }, {
   stdout(output) {
-    assert.match(output, /^> \.\.\. \.\.\. > 42$/m);
+    assert.match(output, /^> \.\.\. \.\.\. undefined\n> 42$/m);
     assert.match(output, /^> \.\.\. \.\.\. \.\.\. si$/m);
-    assert.match(output, /^\[ 7, 8 \]$/m);
-    assert.match(output, /^> \{ a: \[/m);
-    assert.match(output, /^> Uncaught SyntaxError/m);
+    assert.match(output, /^> \.\.\. \[ 7, 8 \]$/m);
+    assert.match(output, /^> \{ a: \[Function: a\] \}$/m);
+    assert.match(output, /^Uncaught SyntaxError: Unexpected number$/m);
     assert.match(output, /^> después$/m);
   },
+});
+
+// Top-level await in the dialect: declarations stay in the REPL's scope. The
+// lines are evaluated one after the other: with piped input, the REPL reads
+// the next line while an await is pending, in js-eng too.
+const awaited = [
+  ['espera 5', '5'],
+  ['sea a = espera 1, b = 2', 'undefined'],
+  ['a + b', '3'],
+  ['const c = espera 4; c', '4'],
+  ['función f() { devuelve 6 }; espera 0', '0'],
+  ['f()', '6'],
+  ['clase K {}; espera 0', '0'],
+  ['nuevo K() instanciade K', 'true'],
+  // `function` is a name in js-spa.
+  ['sea function = espera 7', 'undefined'],
+  ['function', '7'],
+  ['sea z; espera 0', '0'],
+  ['z', 'undefined'],
+  ['espera (asinc () => 8)()', '8'],
+  ['espera 1 +', 'Recoverable'],
+  ['espera 1 1', 'SyntaxError'],
+];
+spawnSyncAndAssert(process.execPath, [
+  '--source-dialect=js-spa',
+  fixtures.path('speak', 'repl-evalua.js'),
+  ...awaited.map(([line]) => line),
+], {
+  stdout(output) {
+    assert.deepStrictEqual(
+      JSON.parse(output).map((value, i) => [awaited[i][0], value]), awaited);
+  },
+  stderr: '',
 });
 
 // js-eng keeps Node's command names.
