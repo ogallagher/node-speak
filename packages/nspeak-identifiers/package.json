@@ -1,0 +1,22 @@
+{
+  "name": "nspeak-identifiers",
+  "version": "20.20.3-speak.0.1.0.0",
+  "description": "Dialect spellings of Node.js API names, as node-speak runs them",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ogallagher/node-speak.git",
+    "directory": "packages/nspeak-identifiers"
+  },
+  "homepage": "https://github.com/ogallagher/node-speak/tree/nspeak-main/packages/nspeak-identifiers",
+  "keywords": [
+    "jspeak",
+    "node-speak",
+    "tspeak",
+    "dialect"
+  ],
+  "files": [
+    "identifiers-*.txt",
+    "categories.txt"
+  ]
+}

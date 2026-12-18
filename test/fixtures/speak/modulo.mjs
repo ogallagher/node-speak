@@ -17,7 +17,7 @@ exporta defecto clase Contador {
     devuelve este;
   }
 
-  lee total() {
+  ten total() {
     devuelve este.#total;
   }
 }

@@ -1,0 +1,15 @@
+# Categories for node-speak's core identifiers, one "category, name" line each.
+# See "Embedder vocabulary" in deps/v8-speak/README.md.
+
+# V8's own core identifiers that node-speak also defines as globals: -e and -p
+# set module and exports on the global object, and the global object is global.
+global, global
+global, module
+global, exports
+
+# Parameters of the CommonJS module wrapper.
+wrapper, exports
+wrapper, require
+wrapper, module
+wrapper, __filename
+wrapper, __dirname

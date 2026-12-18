@@ -42,6 +42,7 @@
 #include "node_revert.h"
 #include "node_sea.h"
 #include "node_snapshot_builder.h"
+#include "node_speak.h"
 #include "node_v8_platform-inl.h"
 #include "node_version.h"
 
@@ -1206,6 +1207,7 @@ InitializeOncePerProcessInternal(const std::vector<std::string>& args,
   }
 
   if (!(flags & ProcessInitializationFlags::kNoInitializeV8)) {
+    speak::RegisterIdentifiers();  // node-speak
     V8::Initialize();
   }
 

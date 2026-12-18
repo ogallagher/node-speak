@@ -45,5 +45,6 @@ export interface UtilBinding {
   guessHandleType(fd: number): 'TCP' | 'TTY' | 'UDP' | 'FILE' | 'PIPE' | 'UNKNOWN';
   parseEnv(content: string): Record<string, string>;
   markSourceDialectCore(object: object): void;
+  markSourceDialectCoreExports(exports: unknown): void;
   styleText(format: Array<string> | string, text: string): string;
 }

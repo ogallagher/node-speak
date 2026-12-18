@@ -320,6 +320,7 @@ void RegisterExternalReferences(ExternalReferenceRegistry* registry) {
   registry->Register(ParseEnv);
   registry->Register(IsInsideNodeModules);
   registry->Register(speak::MarkSourceDialectCore);
+  registry->Register(speak::MarkSourceDialectCoreExports);
 }
 
 void Initialize(Local<Object> target,
@@ -409,6 +410,10 @@ void Initialize(Local<Object> target,
             target,
             "markSourceDialectCore",
             speak::MarkSourceDialectCore);
+  SetMethod(context,
+            target,
+            "markSourceDialectCoreExports",
+            speak::MarkSourceDialectCoreExports);
 
   SetMethod(
       context, target, "arrayBufferViewHasBuffer", ArrayBufferViewHasBuffer);

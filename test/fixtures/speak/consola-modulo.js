@@ -1,7 +1,7 @@
 //# sourceDialect=js-spa
 // Uses consoles that a js-eng test passes in or inspects.
 
-const { Console } = require('console');
+const { Console } = requiere('console');
 
 // The class member `reg` overrides `log`.
 clase Grito extiende Console {
@@ -10,9 +10,9 @@ clase Grito extiende Console {
   }
 }
 
-module.exports = {
+módulo.expos = {
   Grito,
-  mismaConsola: require('console') === consola,
+  mismaConsola: requiere('console') === consola,
   claves: Objeto.claves(consola),
   copia: { ...consola },
   escribe(c, texto) { c.reg(texto); },

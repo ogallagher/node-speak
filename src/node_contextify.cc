@@ -1439,12 +1439,11 @@ static std::vector<std::string_view> esm_syntax_error_messages = {
 // - Top-level `await`: if the user writes `await` at the top level of a
 //   CommonJS module, it will throw a syntax error; but the same code is valid
 //   in ESM.
+// node-speak: the variables have a spelling in each source dialect (js-spa
+// `const módulo =`), so any name is matched. Code that redeclares another name
+// is still not retried, because it fails to compile as ESM too.
 static std::vector<std::string_view> throws_only_in_cjs_error_messages = {
-    "Identifier 'module' has already been declared",
-    "Identifier 'exports' has already been declared",
-    "Identifier 'require' has already been declared",
-    "Identifier '__filename' has already been declared",
-    "Identifier '__dirname' has already been declared",
+    "' has already been declared",
     "await is only valid in async functions and "
     "the top level bodies of modules"};
 

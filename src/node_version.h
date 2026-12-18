@@ -40,12 +40,16 @@
 #define NODE_RELEASE "node"
 #endif
 
+// node-speak: the version of nspeak itself, which suffixes the Node version
+// (20.20.3-speak.0.1.0).
+#define NODE_SPEAK_MAJOR_VERSION 0
+#define NODE_SPEAK_MINOR_VERSION 1
+#define NODE_SPEAK_PATCH_VERSION 0
+
 #ifndef NODE_TAG
-# if NODE_VERSION_IS_RELEASE
-#  define NODE_TAG ""
-# else
-#  define NODE_TAG "-pre"
-# endif
+# define NODE_TAG "-speak." NODE_STRINGIFY(NODE_SPEAK_MAJOR_VERSION) "." \
+                  NODE_STRINGIFY(NODE_SPEAK_MINOR_VERSION) "."           \
+                  NODE_STRINGIFY(NODE_SPEAK_PATCH_VERSION)
 #else
 // NODE_TAG is passed without quotes when rc.exe is run from msbuild
 # define NODE_EXE_VERSION NODE_STRINGIFY(NODE_MAJOR_VERSION) "." \

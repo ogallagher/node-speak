@@ -41,6 +41,7 @@ from common import (
   c_string_literal,
   call_with_input,
   clang_format,
+  normalize_gperf_output,
   read_entries,
   repo_root_from_script,
   script_relpath,
@@ -154,6 +155,14 @@ def core_name_keywords(root_dir, canonical_names):
   return {name: tokens[name] for name in canonical_names if name in tokens}
 
 
+def keyword_set(root_dir, dialect):
+  """Returns the spellings of a dialect's keywords."""
+  return {
+      spelling
+      for spelling, _ in read_keywords(root_dir, DIALECT_CONFIG[dialect])
+  }
+
+
 def validate_length(path, spelling):
   if len(spelling.encode("utf-8")) > MAX_SPELLING_LENGTH:
     raise VocabularyError(f"{path}: '{spelling}' is longer than "
@@ -179,14 +188,19 @@ def validate_canonical(path, entries):
 
 
 def validate_dialect(root_dir, dialect, path, entries, canonical_names,
-                     keyword_names):
-  """Returns the dialect's spelling of every canonical name, by index."""
+                     keyword_names, binding_names):
+  """Returns the dialect's spelling of every canonical name, by index.
+
+  |binding_names| are the canonical names that code can refer to without an
+  object, such as globals. A keyword of the dialect cannot spell those, but it
+  can spell any other name: like o.if in js-eng, a property name can be a
+  keyword."""
   config = DIALECT_CONFIG[dialect]
   keywords = read_keywords(root_dir, config)
   keyword_spellings = {}
   for spelling, token in keywords:
     keyword_spellings.setdefault(token, spelling)
-  reserved = {spelling for spelling, _ in keywords}
+  reserved = keyword_set(root_dir, dialect)
 
   listed = [canonical for _, canonical in entries]
   expected = [name for name in canonical_names if name not in keyword_names]
@@ -242,9 +256,11 @@ def validate_dialect(root_dir, dialect, path, entries, canonical_names,
       raise VocabularyError(
           f"{path}: '{spelling}' ({canonical}) is the canonical name of "
           "another core identifier")
-    if canonical not in keyword_names and spelling in reserved:
+    if (canonical in binding_names and canonical not in keyword_names and
+        spelling in reserved):
       raise VocabularyError(
-          f"{path}: '{spelling}' ({canonical}) is a keyword in {dialect}")
+          f"{path}: '{spelling}' ({canonical}) is a keyword in {dialect}, "
+          "which can only spell a property")
     validate_length(path, spelling)
   return [spelling_of[name] for name in canonical_names]
 
@@ -258,6 +274,11 @@ def collect_vocabulary(root_dir):
     raise VocabularyError("too many core identifiers for a uint16_t index")
 
   keyword_names = core_name_keywords(root_dir, canonical_names)
+  # Pseudokeywords also have a meaning without an object, as syntax.
+  binding_names = {
+      *global_section_names(root_dir / canonical_path),
+      *CORE_NAME_PSEUDOKEYWORDS,
+  }
   spellings = {}
   for dialect, config in DIALECT_CONFIG.items():
     if dialect == CANONICAL_DIALECT:
@@ -266,7 +287,8 @@ def collect_vocabulary(root_dir):
     path = config["identifiers_path"]
     spellings[dialect] = validate_dialect(root_dir, dialect, path,
                                           read_entries(root_dir / path),
-                                          canonical_names, keyword_names)
+                                          canonical_names, keyword_names,
+                                          binding_names)
   return canonical_names, spellings
 
 
@@ -364,7 +386,7 @@ def generate_hash_class(prefix, words):
       f"struct {entry_name} {{ const char* name; CoreIdentifierIndex index; }};",
       "%%",
   ] + [f"{word}, {index}" for index, word in enumerate(words)] + ["%%", ""])
-  out = call_with_input(["gperf", "-m10"], gperf_input)
+  out = normalize_gperf_output(call_with_input(["gperf", "-m10"], gperf_input))
 
   # Make the output valid C++17 that compiles without warnings in V8.
   out = re.sub(r"^#\s*line .*$\n", "", out, flags=re.MULTILINE)
@@ -374,8 +396,6 @@ def generate_hash_class(prefix, words):
                r":?.*?\*/\n", "", out, flags=re.MULTILINE)
   out = re.sub(r"^#if !\(\(' ' == 32\).*?^#endif\n", "", out,
                flags=re.MULTILINE | re.DOTALL)
-  out = re.sub(r"\bregister\s+", "", out)
-  out = out.replace("unsigned int len", "size_t len")
   out = out.replace("/*FALLTHROUGH*/", "[[fallthrough]];")
   out = out.replace("unsigned int hval = len;",
                     "unsigned int hval = static_cast<unsigned int>(len);")
@@ -567,6 +587,13 @@ def collect_embedder_vocabulary(root_dir, embedder_dir):
                             "cannot name a global")
     categories[name].append("global")
 
+  categories_path = embedder_dir / Path(CATEGORIES_PATH).name
+  category_entries = (
+      read_entries(categories_path) if categories_path.exists() else [])
+  # Every category that embedders can give makes a name a binding.
+  binding_names = {name for name in categories if categories[name]}
+  binding_names.update(name for _, name in category_entries)
+
   spellings = {}
   for dialect in DIALECT_CONFIG:
     if dialect == CANONICAL_DIALECT:
@@ -578,7 +605,7 @@ def collect_embedder_vocabulary(root_dir, embedder_dir):
       continue
     spellings[dialect] = validate_dialect(root_dir, dialect, path,
                                           read_entries(path), canonical_names,
-                                          keyword_names)
+                                          keyword_names, binding_names)
     for canonical, spelling in zip(canonical_names, spellings[dialect]):
       validate_embedder_word(path, dialect, spelling, canonical, builtin_names,
                              builtin_indices)
@@ -590,32 +617,37 @@ def collect_embedder_vocabulary(root_dir, embedder_dir):
 
   builtin_categories = {}
   builtin_keyword_names = core_name_keywords(root_dir, builtin_names)
-  categories_path = embedder_dir / Path(CATEGORIES_PATH).name
-  if categories_path.exists():
-    for category, name in read_entries(categories_path):
-      if category not in EMBEDDER_CATEGORY_FLAGS:
-        raise VocabularyError(f"{categories_path}: embedders cannot give the "
-                              f"category '{category}'")
-      if name in keyword_names or name in builtin_keyword_names:
-        raise VocabularyError(f"{categories_path}: '{name}' is a keyword, so "
-                              "it cannot name a global or a parameter")
-      if name in categories and category == "global":
-        raise VocabularyError(
-            f"{categories_path}: '{name}' is not one of V8's names; list the "
-            f"embedder's own globals under \"{GLOBAL_SECTION}\" in "
-            f"{canonical_path.name}")
-      if name in categories:
-        name_categories = categories[name]
-      elif name in builtin_indices[CANONICAL_DIALECT]:
-        name_categories = builtin_categories.setdefault(name, [])
-      else:
-        raise VocabularyError(
-            f"{categories_path}: '{name}' is neither one of V8's names nor in "
-            f"{canonical_path.name}")
-      if category in name_categories:
-        raise VocabularyError(f"{categories_path}: duplicate '{category}, "
-                              f"{name}'")
-      name_categories.append(category)
+  for category, name in category_entries:
+    if category not in EMBEDDER_CATEGORY_FLAGS:
+      raise VocabularyError(f"{categories_path}: embedders cannot give the "
+                            f"category '{category}'")
+    if name in keyword_names or name in builtin_keyword_names:
+      raise VocabularyError(f"{categories_path}: '{name}' is a keyword, so "
+                            "it cannot name a global or a parameter")
+    if name in categories and category == "global":
+      raise VocabularyError(
+          f"{categories_path}: '{name}' is not one of V8's names; list the "
+          f"embedder's own globals under \"{GLOBAL_SECTION}\" in "
+          f"{canonical_path.name}")
+    if name in categories:
+      name_categories = categories[name]
+    elif name in builtin_indices[CANONICAL_DIALECT]:
+      for dialect, words in builtin_spellings.items():
+        spelling = words[builtin_indices[CANONICAL_DIALECT][name]]
+        if spelling in keyword_set(root_dir, dialect):
+          raise VocabularyError(
+              f"{categories_path}: V8 spells '{name}' as '{spelling}' in "
+              f"{dialect}, a keyword, so it cannot name a global or a "
+              "parameter")
+      name_categories = builtin_categories.setdefault(name, [])
+    else:
+      raise VocabularyError(
+          f"{categories_path}: '{name}' is neither one of V8's names nor in "
+          f"{canonical_path.name}")
+    if category in name_categories:
+      raise VocabularyError(f"{categories_path}: duplicate '{category}, "
+                            f"{name}'")
+    name_categories.append(category)
   return canonical_names, spellings, categories, builtin_categories
 
 

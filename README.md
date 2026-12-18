@@ -18,6 +18,34 @@ consola.reg(tipode nuevo Persona('ana'))
 
 Each file keeps its own dialect, so a `js-spa` module can import or require a `js-eng` module and the other way around. The dialects, their keywords and their names for the engine's builtins are defined in v8-speak; see its README. Node's `console` uses those names too: in `js-spa` it is `consola`, and `console.log` is `consola.reg`. The English `log` is not a console method there.
 
+## Node's names
+
+Node's own names have dialect spellings too, listed in [packages/nspeak-identifiers](packages/nspeak-identifiers). In `js-spa`, `process` is `proceso`, `require` is `requiere`, `module.exports` is `módulo.expos`, `__filename` is `__nombreArchivo` and `fs.readFileSync` is `leeArchivoSinc`. The English names are not bound there.
+
+```js
+//# sourceDialect=js-spa
+
+const { leeArchivoSinc } = requiere('fs')
+
+consola.reg(leeArchivoSinc(__nombreArchivo, 'utf8').longitud, proceso.plataforma)
+```
+
+ES modules import builtins by the same names: `importa { leeArchivo } desde 'node:fs/promises'`.
+
+The lists cover the globals, `process`, `Buffer`, `URL`, the timers, the CommonJS module wrapper, `require` and `module`, and the modules `fs`, `path`, `os`, `url`, `util`, `events`, `timers`, `child_process` and `http`. Names of other modules keep their English spelling for now (node-speak#8), and so do options and the fields of objects that Node returns, such as `req.method` or `servidor.dirección().port` (node-speak#9). So do names left out of the lists: all-caps constants, names that start with `_`, and aliases such as `buf.readUint8`, whose main name `readUInt8` is listed.
+
+A name has its dialect spelling on Node's objects only: Node marks each builtin module, its classes and their prototypes, `process`, `require` and each `module` as core (v8-speak's `MarkSourceDialectCore`). Keys of your own objects stay as written. Named imports of a CommonJS module written in a dialect work, since Node finds its exports (`módulo.expos = { ... }`) by translating the few words its export lexer looks for, in [lib/internal/speak/cjs\_lexer.js](lib/internal/speak/cjs_lexer.js).
+
+To change a spelling or add a name, edit the lists, keeping each dialect's file in the order of `identifiers-eng.txt`, and follow the conventions at the top of the dialect's file. Then regenerate the files built from them and rebuild nspeak:
+
+```sh
+python3 tools/gen-speak-identifiers.py
+```
+
+It writes [src/node\_speak\_identifiers.h](src/node_speak_identifiers.h) with v8-speak's generator, and [lib/internal/speak/cjs\_words.js](lib/internal/speak/cjs_words.js). With `--check` it changes nothing and fails if either file is stale or the package version does not match nspeak's; `test/speak/test-speak-identifiers.js` runs that check.
+
+The same directory is the npm package `nspeak-identifiers`, which tspeak reads to type-check dialect code against `@types/node`. Publish it from there with `npm publish --tag latest`: npm refuses a prerelease version without a tag.
+
 ## Related projects
 
 - [v8-speak](https://github.com/ogallagher/v8-speak): the V8 fork with dialect support in the scanner and parser. It is vendored into [deps/v8-speak](deps/v8-speak); see [Updating v8-speak](#updating-v8-speak).
@@ -41,6 +69,14 @@ The jspeak smoke tests live in [test/speak](test/speak), with fixtures in [test/
 ```sh
 python3 tools/test.py speak
 ```
+
+## Versions
+
+nspeak's version is the Node version, then `-speak.` and the version of node-speak itself: `v20.20.3-speak.0.1.0`. `nspeak --version`, `process.version` and `process.versions.node` show it. The node-speak part comes from `NODE_SPEAK_MAJOR_VERSION`, `NODE_SPEAK_MINOR_VERSION` and `NODE_SPEAK_PATCH_VERSION` in [src/node\_version.h](src/node_version.h); the Node part changes only by merging a Node release. As with Node's own prerelease versions, a strict semver range such as `>=20` does not match it, while npm's `engines` check accepts it.
+
+Raise the node-speak part by semver for code written in a dialect: a renamed or removed spelling breaks it, a new spelling adds to it. A change to the lists in [packages/nspeak-identifiers](packages/nspeak-identifiers) changes nspeak too, so it comes with a new node-speak version.
+
+The `nspeak-identifiers` package version is the nspeak version plus a counter: `20.20.3-speak.0.1.0.0`. The counter starts at 0 for each nspeak version, and goes up for a release of the package alone, such as a fix to its README or its `package.json`.
 
 ## Updating v8-speak
 

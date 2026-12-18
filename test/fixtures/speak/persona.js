@@ -15,4 +15,4 @@ función esPersona(valor) {
   devuelve valor instanciade Persona;
 }
 
-module.exports = { Persona, esPersona };
+módulo.expos = { Persona, esPersona };

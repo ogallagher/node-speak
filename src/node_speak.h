@@ -18,8 +18,16 @@ inline v8::Local<v8::String> InternalSourceDialect(v8::Isolate* isolate) {
   return FIXED_ONE_BYTE_STRING(isolate, "js-eng");
 }
 
+// Registers node-speak's vocabulary (src/node_speak_identifiers.h, generated
+// from packages/nspeak-identifiers) with V8: the dialect spellings of Node's
+// globals and of the properties of its objects. Call it once per process,
+// before v8::V8::Initialize().
+void RegisterIdentifiers();
+
 // The origin for compiling node-speak's own JavaScript: a shared cross origin
-// script or module named |resource_name|, in InternalSourceDialect().
+// script or module named |resource_name|, in InternalSourceDialect(). Its
+// functions are embedder core, so their names show in the reader's dialect
+// (fs.leeArchivo.nombre is 'leeArchivo' in js-spa).
 inline v8::ScriptOrigin InternalScriptOrigin(v8::Isolate* isolate,
                                              v8::Local<v8::Value> resource_name,
                                              bool is_module = false) {
@@ -34,7 +42,8 @@ inline v8::ScriptOrigin InternalScriptOrigin(v8::Isolate* isolate,
                           false,                   // is WASM
                           is_module,
                           v8::Local<v8::Data>(),  // host defined options
-                          InternalSourceDialect(isolate));
+                          InternalSourceDialect(isolate),
+                          true);  // is embedder core
 }
 
 // Returns |args|[|index|], the optional default source dialect that
@@ -56,6 +65,16 @@ inline v8::Local<v8::String> SourceDialectArg(
 // the object and what inherits from it; see
 // v8::Object::MarkSourceDialectCore().
 void MarkSourceDialectCore(const v8::FunctionCallbackInfo<v8::Value>& args);
+
+// markSourceDialectCoreExports(exports), in the util binding: marks the
+// exports of a builtin module as core. That is |exports| itself, if it is an
+// object, and each function among it and its own data properties that has
+// properties of its own, such as a class's static methods, with its
+// prototype if that has properties besides constructor. Does not run getters
+// or mark the objects that the exports hold, such as fs.constants, which are
+// keyed by data.
+void MarkSourceDialectCoreExports(
+    const v8::FunctionCallbackInfo<v8::Value>& args);
 
 }  // namespace speak
 }  // namespace node

@@ -1,12 +1,128 @@
 #include "node_speak.h"
+#include "node_speak_identifiers.h"
 #include "util-inl.h"
+#include "v8-initialization.h"
+
+#include <cstring>
 
 namespace node {
 namespace speak {
 
+using v8::Array;
+using v8::Context;
+using v8::Function;
 using v8::FunctionCallbackInfo;
+using v8::Isolate;
+using v8::Local;
 using v8::Object;
+using v8::PropertyFilter;
+using v8::String;
+using v8::V8;
 using v8::Value;
+
+namespace {
+
+// Whether |object| has an own string-keyed property other than |ignored|.
+bool HasOwnNamesBesides(Local<Context> context,
+                        Local<Object> object,
+                        std::initializer_list<const char*> ignored) {
+  Isolate* isolate = context->GetIsolate();
+  Local<Array> names;
+  if (!object
+           ->GetOwnPropertyNames(context,
+                                 static_cast<PropertyFilter>(
+                                     PropertyFilter::SKIP_SYMBOLS))
+           .ToLocal(&names)) {
+    return false;
+  }
+  for (uint32_t i = 0; i < names->Length(); i++) {
+    Local<Value> name;
+    if (!names->Get(context, i).ToLocal(&name) || !name->IsString()) continue;
+    Utf8Value utf8(isolate, name);
+    bool is_ignored = false;
+    for (const char* ignore : ignored) {
+      if (strcmp(*utf8, ignore) == 0) is_ignored = true;
+    }
+    if (!is_ignored) return true;
+  }
+  return false;
+}
+
+// Returns the value of |object|'s own data property |name|, or empty for an
+// accessor or a missing property, without running a getter.
+Local<Value> OwnDataValue(Local<Context> context,
+                          Local<Object> object,
+                          Local<Value> name) {
+  Isolate* isolate = context->GetIsolate();
+  Local<Value> descriptor;
+  if (!name->IsName() ||
+      !object->GetOwnPropertyDescriptor(context, name.As<v8::Name>())
+           .ToLocal(&descriptor) ||
+      !descriptor->IsObject()) {
+    return {};
+  }
+  Local<Object> fields = descriptor.As<Object>();
+  Local<String> value_key = FIXED_ONE_BYTE_STRING(isolate, "value");
+  Local<Value> value;
+  if (!fields->HasOwnProperty(context, value_key).FromMaybe(false) ||
+      !fields->Get(context, value_key).ToLocal(&value)) {
+    return {};
+  }
+  return value;
+}
+
+bool CanMark(Local<Value> value) {
+  return value->IsObject() && !value->IsProxy();
+}
+
+// Marks |function| if it has properties of its own, and its prototype if that
+// has properties besides constructor.
+void MarkFunction(Local<Context> context, Local<Function> function) {
+  if (HasOwnNamesBesides(
+          context,
+          function,
+          {"length", "name", "prototype", "arguments", "caller"})) {
+    function->MarkSourceDialectCore();
+  }
+  Local<Value> prototype = OwnDataValue(
+      context, function, FIXED_ONE_BYTE_STRING(context->GetIsolate(),
+                                               "prototype"));
+  if (!prototype.IsEmpty() && CanMark(prototype) &&
+      HasOwnNamesBesides(context, prototype.As<Object>(), {"constructor"})) {
+    prototype.As<Object>()->MarkSourceDialectCore();
+  }
+}
+
+}  // namespace
+
+void MarkSourceDialectCoreExports(const FunctionCallbackInfo<Value>& args) {
+  if (!CanMark(args[0])) return;
+  Local<Context> context = args.GetIsolate()->GetCurrentContext();
+  Local<Object> exports = args[0].As<Object>();
+  exports->MarkSourceDialectCore();
+  if (exports->IsFunction()) MarkFunction(context, exports.As<Function>());
+
+  Local<Array> names;
+  if (!exports
+           ->GetOwnPropertyNames(context,
+                                 static_cast<PropertyFilter>(
+                                     PropertyFilter::SKIP_SYMBOLS))
+           .ToLocal(&names)) {
+    return;
+  }
+  for (uint32_t i = 0; i < names->Length(); i++) {
+    Local<Value> name;
+    if (!names->Get(context, i).ToLocal(&name)) continue;
+    Local<Value> value = OwnDataValue(context, exports, name);
+    if (!value.IsEmpty() && value->IsFunction() && !value->IsProxy()) {
+      MarkFunction(context, value.As<Function>());
+    }
+  }
+}
+
+void RegisterIdentifiers() {
+  V8::SetEmbedderIdentifiers(&embedder_identifiers::kEmbedderIdentifiers);
+}
 
 void MarkSourceDialectCore(const FunctionCallbackInfo<Value>& args) {
   CHECK(args[0]->IsObject());

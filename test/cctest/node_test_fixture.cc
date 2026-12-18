@@ -1,5 +1,6 @@
 #include "node_test_fixture.h"
 #include "cppgc/platform.h"
+#include "node_speak.h"
 
 ArrayBufferUniquePtr NodeZeroIsolateTestFixture::allocator{nullptr, nullptr};
 uv_loop_t NodeZeroIsolateTestFixture::current_loop;
@@ -27,6 +28,7 @@ void NodeTestEnvironment::SetUp() {
   // individual tests can set their own flags.
   v8::V8::SetFlagsFromString("--no-freeze-flags-after-init");
 
+  node::speak::RegisterIdentifiers();  // node-speak
   v8::V8::Initialize();
 }
 

@@ -122,6 +122,10 @@ class ModuleWrap : public BaseObject {
       const v8::FunctionCallbackInfo<v8::Value>& args);
   static v8::MaybeLocal<v8::Value> SyntheticModuleEvaluationStepsCallback(
       v8::Local<v8::Context> context, v8::Local<v8::Module> module);
+  // node-speak: markSourceDialectCore(), for the facades of builtin modules
+  // (see v8::Module::MarkSourceDialectCore()).
+  static void MarkSourceDialectCore(
+      const v8::FunctionCallbackInfo<v8::Value>& args);
   static void SetSyntheticExport(
       const v8::FunctionCallbackInfo<v8::Value>& args);
   static void CreateCachedData(const v8::FunctionCallbackInfo<v8::Value>& args);
