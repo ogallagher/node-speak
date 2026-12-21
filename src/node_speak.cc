@@ -13,6 +13,7 @@ using v8::Context;
 using v8::Function;
 using v8::FunctionCallbackInfo;
 using v8::Isolate;
+using v8::KeyConversionMode;
 using v8::Local;
 using v8::Object;
 using v8::PropertyFilter;
@@ -132,6 +133,36 @@ void MarkSourceDialectCore(const FunctionCallbackInfo<Value>& args) {
 void GetDefaultSourceDialect(const FunctionCallbackInfo<Value>& args) {
   args.GetReturnValue().Set(OneByteString(args.GetIsolate(),
                                           V8::GetDefaultSourceDialect()));
+}
+
+void GetOwnKeysAsStored(const FunctionCallbackInfo<Value>& args) {
+  CHECK(args[0]->IsObject());
+  CHECK(args[1]->IsUint32());
+  Local<Context> context = args.GetIsolate()->GetCurrentContext();
+  PropertyFilter filter = static_cast<PropertyFilter>(
+      args[1].As<v8::Uint32>()->Value() | PropertyFilter::SKIP_SYMBOLS);
+  Local<Array> keys;
+  if (args[0]
+          .As<Object>()
+          ->GetOwnPropertyNames(
+              context, filter, KeyConversionMode::kConvertToString)
+          .ToLocal(&keys)) {
+    args.GetReturnValue().Set(keys);
+  }
+}
+
+void GetOwnPropertyDescriptorAsStored(
+    const FunctionCallbackInfo<Value>& args) {
+  CHECK(args[0]->IsObject());
+  CHECK(args[1]->IsName());
+  Local<Context> context = args.GetIsolate()->GetCurrentContext();
+  Local<Value> descriptor;
+  if (args[0]
+          .As<Object>()
+          ->GetOwnPropertyDescriptor(context, args[1].As<v8::Name>())
+          .ToLocal(&descriptor)) {
+    args.GetReturnValue().Set(descriptor);
+  }
 }
 
 }  // namespace speak

@@ -82,6 +82,23 @@ void MarkSourceDialectCoreExports(
 // v8::V8::GetDefaultSourceDialect().
 void GetDefaultSourceDialect(const v8::FunctionCallbackInfo<v8::Value>& args);
 
+// getOwnKeysAsStored(object, filter), in the util binding: the own string
+// keys of |object| that |filter| (a v8::PropertyFilter) selects, indices
+// included, in the order Object.keys() lists them, but as V8 stores them. A
+// custom key, which a source dialect other than js-eng gives a js-eng name
+// that it spells differently (js-spa {value: 1}, since js-spa spells the
+// protocol name as valor), is U+FDD0 followed by the name. Object.keys() in
+// node-speak's own js-eng JavaScript throws where such a key collides with
+// the core name; util.inspect lists the keys here instead.
+void GetOwnKeysAsStored(const v8::FunctionCallbackInfo<v8::Value>& args);
+
+// getOwnPropertyDescriptorAsStored(object, key), in the util binding: the
+// descriptor of |object|'s own property |key|, a key as stored (see
+// getOwnKeysAsStored), or undefined. Object.getOwnPropertyDescriptor() in
+// js-eng throws for any key that collides on |object|, the core name included.
+void GetOwnPropertyDescriptorAsStored(
+    const v8::FunctionCallbackInfo<v8::Value>& args);
+
 }  // namespace speak
 }  // namespace node
 

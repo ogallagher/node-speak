@@ -322,6 +322,8 @@ void RegisterExternalReferences(ExternalReferenceRegistry* registry) {
   registry->Register(speak::MarkSourceDialectCore);
   registry->Register(speak::MarkSourceDialectCoreExports);
   registry->Register(speak::GetDefaultSourceDialect);
+  registry->Register(speak::GetOwnKeysAsStored);
+  registry->Register(speak::GetOwnPropertyDescriptorAsStored);
 }
 
 void Initialize(Local<Object> target,
@@ -419,6 +421,12 @@ void Initialize(Local<Object> target,
                         target,
                         "getDefaultSourceDialect",
                         speak::GetDefaultSourceDialect);
+  SetMethodNoSideEffect(
+      context, target, "getOwnKeysAsStored", speak::GetOwnKeysAsStored);
+  SetMethodNoSideEffect(context,
+                        target,
+                        "getOwnPropertyDescriptorAsStored",
+                        speak::GetOwnPropertyDescriptorAsStored);
 
   SetMethod(
       context, target, "arrayBufferViewHasBuffer", ArrayBufferViewHasBuffer);
