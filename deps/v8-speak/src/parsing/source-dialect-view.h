@@ -425,6 +425,12 @@ V8_EXPORT_PRIVATE Handle<String> SourceDialectImportName(
 V8_EXPORT_PRIVATE Handle<String> SourceDialectWrapperParameter(
     Isolate* isolate, Handle<String> name, SourceDialect source_dialect);
 
+// Returns the source dialect of the code that called the embedder's API: that
+// of the topmost frame of JavaScript that is not the embedder's own (see
+// v8::ScriptOriginOptions::IsEmbedderCore). Returns js-eng without such a
+// frame.
+V8_EXPORT_PRIVATE SourceDialect SourceDialectOfEmbedderCaller(Isolate* isolate);
+
 // Returns |options|, an options object that the embedder's API received, with
 // the canonical names that the embedder reads in place of the spellings of the
 // code that called the API; see v8::Object::SourceDialectOptions.

@@ -3934,7 +3934,13 @@ var require_webidl = __commonJS({
         }
         const result = {};
         if (!types.isProxy(O)) {
-          const keys2 = [...Object.getOwnPropertyNames(O), ...Object.getOwnPropertySymbols(O)];
+          let keys2;
+          try {
+            keys2 = [...Object.getOwnPropertyNames(O), ...Object.getOwnPropertySymbols(O)];
+          } catch (err) {
+            O = require("internal/speak/keys").withPlainKeys(err, O);
+            keys2 = [...Object.getOwnPropertyNames(O), ...Object.getOwnPropertySymbols(O)];
+          }
           for (const key of keys2) {
             const typedKey = keyConverter(key, prefix, argument);
             const typedValue = valueConverter(O[key], prefix, argument);
@@ -3942,7 +3948,13 @@ var require_webidl = __commonJS({
           }
           return result;
         }
-        const keys = Reflect.ownKeys(O);
+        let keys;
+        try {
+          keys = Reflect.ownKeys(O);
+        } catch (err) {
+          O = require("internal/speak/keys").withPlainKeys(err, O);
+          keys = Reflect.ownKeys(O);
+        }
         for (const key of keys) {
           const desc = Reflect.getOwnPropertyDescriptor(O, key);
           if (desc?.enumerable) {

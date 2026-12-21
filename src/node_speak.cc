@@ -135,6 +135,30 @@ void GetDefaultSourceDialect(const FunctionCallbackInfo<Value>& args) {
                                           V8::GetDefaultSourceDialect()));
 }
 
+Local<v8::Name> PlainKey(Isolate* isolate, Local<v8::Name> property) {
+  if (!property->IsString()) return property;
+  Local<String> key = property.As<String>();
+  int length = key->Length();
+  if (length < 2 || key->IsOneByte()) return property;
+  String::Value chars(isolate, key);
+  // U+FDD0, which cannot occur in an identifier, followed by a js-eng name.
+  if ((*chars)[0] != 0xFDD0) return property;
+  for (int i = 1; i < length; i++) {
+    uint16_t c = (*chars)[i];
+    bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  c == '_' || c == '$';
+    if (!letter && (i == 1 || c < '0' || c > '9')) return property;
+  }
+  return String::NewFromTwoByte(isolate, *chars + 1,
+                                v8::NewStringType::kNormal, length - 1)
+      .ToLocalChecked();
+}
+
+void GetCallerSourceDialect(const FunctionCallbackInfo<Value>& args) {
+  args.GetReturnValue().Set(OneByteString(
+      args.GetIsolate(), args.GetIsolate()->GetCallerSourceDialect()));
+}
+
 void GetOwnKeysAsStored(const FunctionCallbackInfo<Value>& args) {
   CHECK(args[0]->IsObject());
   CHECK(args[1]->IsUint32());

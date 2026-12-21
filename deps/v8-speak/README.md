@@ -193,6 +193,8 @@ Embedders write much of their API in js-eng scripts of their own. The last argum
 
 V8 cannot know which of an API's arguments are options, so the embedder converts those with `v8::Object::SourceDialectOptions()` while the call is running. It finds the dialect of the topmost JavaScript frame that is not the embedder's own, and returns an object that js-eng code can read by canonical names: for js-spa `{codificación: 'utf8'}`, where the embedder lists `encoding`, one with `encoding`. As for V8's own options, only the caller's spelling counts, so an own property written `encoding` in js-spa is left out. An object whose keys need no change, and any object from js-eng code, is returned itself. Options objects inside it are converted separately.
 
+`v8::Isolate::GetCallerSourceDialect()` names that caller's dialect, as the magic comment spells it, so that an embedder can show values to it in its spellings: node-speak's `util.inspect` shows js-spa code `Mapa(1) { 1 => 2 }`. It is "js-eng" without such a frame.
+
 A function that the embedder wraps around source with `v8::ScriptCompiler::CompileFunction()`, such as a CommonJS module, has parameters that the source does not declare. Where the embedder lists their names as wrapper parameters (`EmbedderIdentifiers::kWrapperParameter`), it passes the canonical names, and the source refers to them by its dialect's spellings: js-spa code calls `requiere('fs')`, and `require` is not bound.
 
 # Compile

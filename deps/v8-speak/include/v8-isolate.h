@@ -867,6 +867,20 @@ class V8_EXPORT Isolate {
   Local<Context> GetCurrentContext();
 
   /**
+   * Returns the source dialect of the code that called the embedder's API,
+   * named as the sourceDialect magic comment spells it: that of the topmost
+   * JavaScript frame whose script is not part of the embedder
+   * (ScriptOriginOptions::IsEmbedderCore), the caller that
+   * Object::SourceDialectOptions converts options for. Returns "js-eng"
+   * without such a frame. An embedder can use it to show values to that code
+   * in its spellings.
+   *
+   * Call it while the API call is running, not from a later task. The string
+   * is static.
+   */
+  const char* GetCallerSourceDialect();
+
+  /**
    * Returns either the last context entered through V8's C++ API, or the
    * context of the currently running microtask while processing microtasks.
    * If a context is entered while executing a microtask, that context is

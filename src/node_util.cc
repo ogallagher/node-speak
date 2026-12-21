@@ -322,6 +322,7 @@ void RegisterExternalReferences(ExternalReferenceRegistry* registry) {
   registry->Register(speak::MarkSourceDialectCore);
   registry->Register(speak::MarkSourceDialectCoreExports);
   registry->Register(speak::GetDefaultSourceDialect);
+  registry->Register(speak::GetCallerSourceDialect);
   registry->Register(speak::GetOwnKeysAsStored);
   registry->Register(speak::GetOwnPropertyDescriptorAsStored);
 }
@@ -421,6 +422,10 @@ void Initialize(Local<Object> target,
                         target,
                         "getDefaultSourceDialect",
                         speak::GetDefaultSourceDialect);
+  SetMethodNoSideEffect(context,
+                        target,
+                        "getCallerSourceDialect",
+                        speak::GetCallerSourceDialect);
   SetMethodNoSideEffect(
       context, target, "getOwnKeysAsStored", speak::GetOwnKeysAsStored);
   SetMethodNoSideEffect(context,

@@ -19,3 +19,7 @@ expos.lista = () => {
   devuelve lista;
 };
 expos.opciones = () => ({ value: { type: 'string' } });
+expos.tenEntorno = () => proceso.entorno.value;
+expos.ponEntorno = (valor) => {
+  proceso.entorno.value = valor;
+};

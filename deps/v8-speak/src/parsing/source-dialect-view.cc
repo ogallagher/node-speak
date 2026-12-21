@@ -1317,11 +1317,6 @@ Handle<String> SourceDialectWrapperParameter(Isolate* isolate,
       isolate, SourceDialectCoreIdentifierSpelling(source_dialect, index));
 }
 
-namespace {
-
-// Returns the source dialect of the code that called the embedder's API: that
-// of the topmost frame of JavaScript that is not the embedder's own. Returns
-// js-eng without such a frame.
 SourceDialect SourceDialectOfEmbedderCaller(Isolate* isolate) {
   if (Protectors::IsJsEngOnlyIntact(isolate)) return SourceDialect::kJsEng;
   for (DebuggableStackFrameIterator it(isolate); !it.done(); it.Advance()) {
@@ -1344,6 +1339,8 @@ SourceDialect SourceDialectOfEmbedderCaller(Isolate* isolate) {
   }
   return SourceDialect::kJsEng;
 }
+
+namespace {
 
 // What SourceDialectEmbedderOptions does with a key of the options object.
 enum class OptionKeyAction {

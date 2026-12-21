@@ -15,7 +15,7 @@ const main = fixtures.path('speak', 'claves-eng.js');
 spawnSyncAndAssert(process.execPath, [main], {
   stdout: [
     '{ value: 1 }',
-    '{ value: 1, value: 2, done: 3 }',
+    '{ valor: 1, value: 2, done: 3 }',
     '[ 1, value: 2 ]',
     '{ value: { done: 1 } }',
     '',

@@ -21,6 +21,7 @@ const fixtures = require('../common/fixtures');
 
 const {
   simple, canonica, ambas, cadena, cadenas, heredada, lista, opciones,
+  tenEntorno, ponEntorno,
 } = require(fixtures.path('speak', 'claves-datos.js'));
 
 assert.throws(() => Object.keys(simple()), {
@@ -49,6 +50,8 @@ assert.throws(() => assert.deepStrictEqual(simple(), canonica()),
 
 // Validation objects of assert.throws.
 assert.throws(() => { throw simple(); }, simple());
+assert.throws(() => { throw ambas(); }, ambas());
+assert.throws(() => { throw ambas(); }, { value: 1 });
 assert.throws(() => assert.throws(() => { throw canonica(); }, simple()),
               { name: 'AssertionError' });
 
@@ -60,6 +63,7 @@ assert.strictEqual(
   'http://a?value=x');
 assert.strictEqual(new URLSearchParams(cadena()).toString(), 'value=x');
 assert.strictEqual(new URLSearchParams(cadenas()).toString(), 'value=b');
+assert.strictEqual(new Headers(cadena()).get('value'), 'x');
 
 assert.deepStrictEqual(
   util.parseArgs({ args: ['--value', 'v'], options: opciones() }).values,
@@ -74,6 +78,16 @@ assert.strictEqual(
 assert.strictEqual(
   execFileSync(process.execPath, printValue, { env: heredada() }).toString(),
   'py\n');
+// process.env is keyed by strings: js-spa process.env.value is the variable
+// value.
+ponEntorno('z');
+assert.strictEqual(process.env.value, 'z');
+assert.strictEqual(tenEntorno(), 'z');
+Object.assign(process.env, cadena());
+assert.strictEqual(tenEntorno(), 'x');
+delete process.env.value;
+assert.strictEqual(tenEntorno(), undefined);
+
 new Worker(
   'require("worker_threads").parentPort.postMessage(process.env.value)',
   { eval: true, env: cadena() },

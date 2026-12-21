@@ -47,7 +47,8 @@ spawnSyncAndAssert(process.execPath, ['--source-dialect=js-spa', '-i'], {
 }, {
   stdout(output) {
     assert.match(output, /^> 4$/m);
-    assert.match(output, /ReferenceError: \S*noExiste is not defined/);
+    // The REPL shows the error in js-spa: ReferenceError is ErrorReferencia.
+    assert.match(output, /ErrorReferencia: \S*noExiste is not defined/);
   },
 });
 

@@ -9326,6 +9326,12 @@ void Isolate::ClearKeptObjects() {
   i_isolate->ClearKeptObjects();
 }
 
+const char* Isolate::GetCallerSourceDialect() {
+  i::Isolate* i_isolate = reinterpret_cast<i::Isolate*>(this);
+  i::HandleScope scope(i_isolate);
+  return i::SourceDialectName(i::SourceDialectOfEmbedderCaller(i_isolate));
+}
+
 v8::Local<v8::Context> Isolate::GetCurrentContext() {
   i::Isolate* i_isolate = reinterpret_cast<i::Isolate*>(this);
   i::Context context = i_isolate->context();

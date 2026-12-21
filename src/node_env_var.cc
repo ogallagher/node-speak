@@ -4,6 +4,7 @@
 #include "node_external_reference.h"
 #include "node_i18n.h"
 #include "node_process-inl.h"
+#include "node_speak.h"
 
 #include <time.h>  // tzset(), _tzset()
 
@@ -344,6 +345,7 @@ static void EnvGetter(Local<Name> property,
     return info.GetReturnValue().SetUndefined();
   }
   CHECK(property->IsString());
+  property = speak::PlainKey(env->isolate(), property);
   MaybeLocal<String> value_string =
       env->env_vars()->Get(env->isolate(), property.As<String>());
   if (!value_string.IsEmpty()) {
@@ -375,6 +377,7 @@ static void EnvSetter(Local<Name> property,
 
   Local<String> key;
   Local<String> value_string;
+  property = speak::PlainKey(env->isolate(), property);
   if (!property->ToString(env->context()).ToLocal(&key) ||
       !value->ToString(env->context()).ToLocal(&value_string)) {
     return;
@@ -391,6 +394,7 @@ static void EnvQuery(Local<Name> property,
   Environment* env = Environment::GetCurrent(info);
   CHECK(env->has_run_bootstrapping_code());
   if (property->IsString()) {
+    property = speak::PlainKey(env->isolate(), property);
     int32_t rc = env->env_vars()->Query(env->isolate(), property.As<String>());
     if (rc != -1) info.GetReturnValue().Set(rc);
   }
@@ -401,6 +405,7 @@ static void EnvDeleter(Local<Name> property,
   Environment* env = Environment::GetCurrent(info);
   CHECK(env->has_run_bootstrapping_code());
   if (property->IsString()) {
+    property = speak::PlainKey(env->isolate(), property);
     env->env_vars()->Delete(env->isolate(), property.As<String>());
   }
 

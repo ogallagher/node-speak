@@ -82,6 +82,20 @@ void MarkSourceDialectCoreExports(
 // v8::V8::GetDefaultSourceDialect().
 void GetDefaultSourceDialect(const v8::FunctionCallbackInfo<v8::Value>& args);
 
+// getCallerSourceDialect(), in the util binding: the dialect of the code that
+// called node-speak's API, that of the topmost JavaScript frame that is not
+// node-speak's own ('js-spa'), or 'js-eng' without one. util.inspect shows
+// values in it; see v8::Isolate::GetCallerSourceDialect().
+void GetCallerSourceDialect(const v8::FunctionCallbackInfo<v8::Value>& args);
+
+// Returns |property| with a custom key (see getOwnKeysAsStored) as its name,
+// and other keys as they are. For objects keyed by strings outside V8, such
+// as process.env: js-spa process.env.value reads the variable value, though
+// js-spa spells the protocol name value as valor, which makes value a custom
+// key in js-spa.
+v8::Local<v8::Name> PlainKey(v8::Isolate* isolate,
+                             v8::Local<v8::Name> property);
+
 // getOwnKeysAsStored(object, filter), in the util binding: the own string
 // keys of |object| that |filter| (a v8::PropertyFilter) selects, indices
 // included, in the order Object.keys() lists them, but as V8 stores them. A

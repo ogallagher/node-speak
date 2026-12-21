@@ -537,6 +537,31 @@ TEST_F(SourceDialectEmbedderTest, Options) {
       options->SourceDialectOptions(context()).ToLocalChecked()));
 }
 
+TEST_F(SourceDialectEmbedderTest, CallerSourceDialect) {
+  SetGlobalProperty(
+      "callerDialect",
+      Function::New(context(), [](const FunctionCallbackInfo<Value>& info) {
+        Isolate* isolate = info.GetIsolate();
+        info.GetReturnValue().Set(
+            String::NewFromUtf8(isolate, isolate->GetCallerSourceDialect())
+                .ToLocalChecked());
+      }).ToLocalChecked());
+  Run(kEng, "function dialectOf() { return callerDialect(); }",
+      Owner::kEmbedder);
+  Run(kEng, "function engUser() { return dialectOf(); }");
+
+  EXPECT_EQ(kEng, Run(kEng, "callerDialect()"));
+  EXPECT_EQ(kSpa, Run(kSpa, "callerDialect()"));
+  EXPECT_EQ(kEng, Run(kEng, "callerDialect()"));
+  // The caller is the nearest code that is not the embedder's.
+  EXPECT_EQ(kSpa, Run(kSpa, "dialectOf()"));
+  EXPECT_EQ(kEng, Run(kSpa, "engUser()"));
+  EXPECT_EQ(kEng, Run(kEng, "dialectOf()", Owner::kEmbedder));
+
+  // Without JavaScript on the stack.
+  EXPECT_EQ(std::string(kEng), v8_isolate()->GetCallerSourceDialect());
+}
+
 TEST_F(SourceDialectEmbedderTest, WrapperParameters) {
   const char* spa_source =
       "función interna() { devuelve requiere('a') + ' ' + tipode require; }"

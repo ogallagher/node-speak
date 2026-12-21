@@ -296,7 +296,15 @@ webidl.recordConverter = function (keyConverter, valueConverter) {
 
     if (!types.isProxy(O)) {
       // 1. Let desc be ? O.[[GetOwnProperty]](key).
-      const keys = [...Object.getOwnPropertyNames(O), ...Object.getOwnPropertySymbols(O)]
+      let keys
+      try {
+        keys = [...Object.getOwnPropertyNames(O), ...Object.getOwnPropertySymbols(O)]
+      } catch (err) {
+        // node-speak: a key that a source dialect defined collides in js-eng;
+        // see lib/internal/speak/keys.js in node-speak.
+        O = require('internal/speak/keys').withPlainKeys(err, O)
+        keys = [...Object.getOwnPropertyNames(O), ...Object.getOwnPropertySymbols(O)]
+      }
 
       for (const key of keys) {
         // 1. Let typedKey be key converted to an IDL value of type K.
@@ -315,7 +323,15 @@ webidl.recordConverter = function (keyConverter, valueConverter) {
     }
 
     // 3. Let keys be ? O.[[OwnPropertyKeys]]().
-    const keys = Reflect.ownKeys(O)
+    let keys
+    try {
+      keys = Reflect.ownKeys(O)
+    } catch (err) {
+      // node-speak: a key that a source dialect defined collides in js-eng;
+      // see lib/internal/speak/keys.js in node-speak.
+      O = require('internal/speak/keys').withPlainKeys(err, O)
+      keys = Reflect.ownKeys(O)
+    }
 
     // 4. For each key of keys.
     for (const key of keys) {
