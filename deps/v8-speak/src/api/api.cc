@@ -10615,6 +10615,15 @@ Local<StackTrace> Exception::GetStackTrace(Local<Value> exception) {
   return Utils::StackTraceToLocal(i_isolate->GetDetailedStackTrace(js_obj));
 }
 
+const char* Exception::GetStackTraceSourceDialect(Local<Value> exception) {
+  i::Handle<i::Object> obj = Utils::OpenHandle(*exception);
+  if (!obj->IsJSObject()) return i::SourceDialectName(i::SourceDialect::kJsEng);
+  i::Isolate* i_isolate = i::Handle<i::JSObject>::cast(obj)->GetIsolate();
+  i::HandleScope scope(i_isolate);
+  return i::SourceDialectName(
+      i::ErrorUtils::GetStackTraceSourceDialect(i_isolate, obj));
+}
+
 v8::MaybeLocal<v8::Array> v8::Object::PreviewEntries(bool* is_key_value) {
   i::Handle<i::JSReceiver> object = Utils::OpenHandle(this);
   i::Isolate* i_isolate = object->GetIsolate();

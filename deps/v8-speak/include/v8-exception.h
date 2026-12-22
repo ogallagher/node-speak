@@ -51,6 +51,20 @@ class V8_EXPORT Exception {
    * of a given exception, or an empty handle if not available.
    */
   static Local<StackTrace> GetStackTrace(Local<Value> exception);
+
+  /**
+   * Returns the source dialect of the code that captured the stack trace of
+   * |exception|: that of the topmost JavaScript frame whose script is not part
+   * of the embedder (see ScriptOriginOptions::IsEmbedderCore) when the stack
+   * trace was captured, as Isolate::GetCallerSourceDialect() returned it then.
+   * The call sites of the stack trace show the names of builtins and of the
+   * embedder's functions in this dialect. For a PrepareStackTraceCallback that
+   * writes the first line of the stack itself, such as the name of the error.
+   *
+   * Returns "js-eng" once the stack is formatted, and if |exception| has no
+   * stack trace or one without call sites.
+   */
+  static const char* GetStackTraceSourceDialect(Local<Value> exception);
 };
 
 /**

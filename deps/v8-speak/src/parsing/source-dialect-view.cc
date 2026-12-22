@@ -1196,22 +1196,25 @@ MaybeHandle<FixedArray> SourceDialectKeyNames(Isolate* isolate,
   return names;
 }
 
-Handle<Object> SourceDialectFunctionName(Isolate* isolate,
-                                         Handle<JSFunction> function,
-                                         Handle<Object> name) {
-  if (!name->IsString()) return name;
-  // Check the function first: finding the caller walks the stack.
-  if (function->shared().IsUserJavaScript()) {
-    // The embedder's own functions have canonical names where it writes them in
-    // js-eng.
-    Script script = Script::cast(function->shared().script());
-    if (!script.origin_options().IsEmbedderCore() ||
-        ScriptSourceDialect(script) != SourceDialect::kJsEng) {
-      return name;
-    }
+namespace {
+
+// Returns whether |function| has a canonical name, which shows in the spelling
+// of the code that reads it: a builtin function, or one that the embedder
+// writes in js-eng.
+bool HasCanonicalName(JSFunction function) {
+  if (!function.shared().IsUserJavaScript()) return true;
+  Script script = Script::cast(function.shared().script());
+  return script.origin_options().IsEmbedderCore() &&
+         ScriptSourceDialect(script) == SourceDialect::kJsEng;
+}
+
+// Returns |name| as |source_dialect| spells it, if it is a canonical name.
+Handle<Object> CanonicalNameSpelling(Isolate* isolate,
+                                     SourceDialect source_dialect,
+                                     Handle<Object> name) {
+  if (source_dialect == SourceDialect::kJsEng || !name->IsString()) {
+    return name;
   }
-  SourceDialect source_dialect = SourceDialectOfCaller(isolate);
-  if (source_dialect == SourceDialect::kJsEng) return name;
   Handle<String> string =
       isolate->factory()->InternalizeString(Handle<String>::cast(name));
   // Names other than canonical ones show as they are. Custom keys and dialect
@@ -1224,6 +1227,25 @@ Handle<Object> SourceDialectFunctionName(Isolate* isolate,
     return name;
   }
   return handle(String::cast(spelling), isolate);
+}
+
+}  // namespace
+
+Handle<Object> SourceDialectFunctionName(Isolate* isolate,
+                                         Handle<JSFunction> function,
+                                         Handle<Object> name) {
+  // Check the function first: finding the caller walks the stack.
+  if (!name->IsString() || !HasCanonicalName(*function)) return name;
+  return CanonicalNameSpelling(isolate, SourceDialectOfCaller(isolate), name);
+}
+
+Handle<Object> SourceDialectStackTraceName(Isolate* isolate,
+                                           MaybeHandle<JSFunction> function,
+                                           Handle<Object> name,
+                                           SourceDialect source_dialect) {
+  Handle<JSFunction> named;
+  if (function.ToHandle(&named) && !HasCanonicalName(*named)) return name;
+  return CanonicalNameSpelling(isolate, source_dialect, name);
 }
 
 SourceDialect SourceDialectOfFunction(Isolate* isolate,

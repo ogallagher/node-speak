@@ -159,6 +159,27 @@ void GetCallerSourceDialect(const FunctionCallbackInfo<Value>& args) {
       args.GetIsolate(), args.GetIsolate()->GetCallerSourceDialect()));
 }
 
+void GetStackTraceSourceDialect(const FunctionCallbackInfo<Value>& args) {
+  args.GetReturnValue().Set(OneByteString(
+      args.GetIsolate(), v8::Exception::GetStackTraceSourceDialect(args[0])));
+}
+
+void HasCanonicalName(const FunctionCallbackInfo<Value>& args) {
+  Local<Value> value = args[0];
+  while (value->IsFunction() && !value->IsProxy()) {
+    Local<Value> target = value.As<Function>()->GetBoundFunction();
+    if (!target->IsFunction()) break;
+    value = target;
+  }
+  if (!value->IsFunction() || value->IsProxy()) {
+    return args.GetReturnValue().Set(false);
+  }
+  Local<Function> function = value.As<Function>();
+  args.GetReturnValue().Set(
+      function->ScriptId() == v8::UnboundScript::kNoScriptId ||
+      function->GetScriptOrigin().Options().IsEmbedderCore());
+}
+
 void GetOwnKeysAsStored(const FunctionCallbackInfo<Value>& args) {
   CHECK(args[0]->IsObject());
   CHECK(args[1]->IsUint32());

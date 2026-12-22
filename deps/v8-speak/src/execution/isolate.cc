@@ -719,7 +719,9 @@ class CallSiteBuilder {
         mode_(mode),
         limit_(limit),
         caller_(caller),
-        skip_next_frame_(mode != SKIP_NONE) {
+        skip_next_frame_(mode != SKIP_NONE),
+        source_dialect_flags_(CallSiteInfo::SourceDialectFlags(
+            SourceDialectOfEmbedderCaller(isolate))) {
     DCHECK_IMPLIES(mode_ == SKIP_UNTIL_SEEN, caller_->IsJSFunction());
     // Modern web applications are usually built with multiple layers of
     // framework and library code, and stack depth tends to be more than
@@ -895,7 +897,8 @@ class CallSiteBuilder {
       receiver_or_instance = isolate_->factory()->undefined_value();
     }
     auto info = isolate_->factory()->NewCallSiteInfo(
-        receiver_or_instance, function, code, offset, flags, parameters);
+        receiver_or_instance, function, code, offset,
+        flags | source_dialect_flags_, parameters);
     elements_ = FixedArray::SetAndGrow(isolate_, elements_, index_++, info);
   }
 
@@ -905,6 +908,8 @@ class CallSiteBuilder {
   const int limit_;
   const Handle<Object> caller_;
   bool skip_next_frame_;
+  // The flags of the source dialect of the code that captures the stack trace.
+  const int source_dialect_flags_;
   bool encountered_strict_function_ = false;
   Handle<FixedArray> elements_;
 };

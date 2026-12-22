@@ -13,3 +13,4 @@ consola.reg(Punto);
 consola.reg(requiere('util').inspecciona({ valor: 1 }));
 consola.reg(nuevo ErrorTipo('mal'));
 consola.reg(consola);
+consola.reg(consola.reg);

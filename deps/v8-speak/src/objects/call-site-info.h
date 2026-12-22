@@ -16,6 +16,7 @@ namespace internal {
 
 class MessageLocation;
 class WasmInstanceObject;
+enum class SourceDialect : uint8_t;
 class StructBodyDescriptor;
 
 #include "torque-generated/src/objects/call-site-info-tq.inc"
@@ -24,6 +25,11 @@ class CallSiteInfo : public TorqueGeneratedCallSiteInfo<CallSiteInfo, Struct> {
  public:
   NEVER_READ_ONLY_SPACE
   DEFINE_TORQUE_GENERATED_CALL_SITE_INFO_FLAGS()
+  // The SourceDialect of the code that captured the stack trace, after the
+  // bits above. Not in Torque's bitfield struct, which defines the Flag
+  // constants only for structs of bools.
+  using SourceDialectBits = IsSourcePositionComputedBit::Next<uint32_t, 2>;
+  static_assert(SourceDialectBits::kLastUsedBit < 31);
 
 #if V8_ENABLE_WEBASSEMBLY
   inline bool IsWasm() const;
@@ -43,6 +49,13 @@ class CallSiteInfo : public TorqueGeneratedCallSiteInfo<CallSiteInfo, Struct> {
   bool IsPromiseAllSettled() const;
   bool IsPromiseAny() const;
   bool IsNative() const;
+
+  // The source dialect of the code that captured the stack trace: that of the
+  // topmost frame whose script is not the embedder's (see
+  // SourceDialectOfEmbedderCaller). The names of builtins and of the
+  // embedder's functions show in it when the frame is serialized.
+  SourceDialect GetSourceDialect() const;
+  static int SourceDialectFlags(SourceDialect source_dialect);
 
   DECL_ACCESSORS(code_object, HeapObject)
 

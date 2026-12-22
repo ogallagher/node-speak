@@ -29,6 +29,7 @@ class LookupIterator;
 class PrimitiveHeapObject;
 class SharedFunctionInfo;
 class SourceInfo;
+enum class SourceDialect : uint8_t;
 class WasmInstanceObject;
 
 class V8_EXPORT_PRIVATE MessageLocation {
@@ -116,6 +117,13 @@ class ErrorUtils : public AllStatic {
                                                Handle<JSObject> error_object);
   static void SetFormattedStack(Isolate* isolate, Handle<JSObject> error_object,
                                 Handle<Object> formatted_stack);
+
+  // Returns the source dialect of the code that captured the stack trace of
+  // |error| (see CallSiteInfo::GetSourceDialect), while the stack trace is not
+  // yet formatted. Returns js-eng otherwise, and for a stack trace without
+  // call sites.
+  V8_EXPORT_PRIVATE static SourceDialect GetStackTraceSourceDialect(
+      Isolate* isolate, Handle<Object> error);
 };
 
 class MessageFormatter {

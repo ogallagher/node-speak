@@ -29,6 +29,7 @@ spawnSyncAndAssert(process.execPath, [fixtures.path('speak', 'lector.js')], {
     // The methods of the console have names that Node sets as strings.
     assert.match(output, /^Objeto \[consola\] \{$/m);
     assert.match(output, /^ {2}reg: \[Function: reg\],$/m);
+    assert.strictEqual(lines.at(-2), '[Function: reg]');
   },
   stderr: '',
 });

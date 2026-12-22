@@ -7,6 +7,8 @@
 #include "src/base/strings.h"
 #include "src/objects/call-site-info-inl.h"
 #include "src/objects/shared-function-info.h"
+#include "src/parsing/source-dialect-view.h"
+#include "src/parsing/source-dialect.h"
 #include "src/strings/string-builder-inl.h"
 
 #if V8_ENABLE_WEBASSEMBLY
@@ -32,6 +34,18 @@ bool CallSiteInfo::IsPromiseAny() const {
   if (!IsAsync()) return false;
   JSFunction fun = JSFunction::cast(function());
   return fun == fun.native_context().promise_any();
+}
+
+static_assert(arraysize(kSourceDialects) - 1 <=
+              CallSiteInfo::SourceDialectBits::kMax);
+
+SourceDialect CallSiteInfo::GetSourceDialect() const {
+  return static_cast<SourceDialect>(SourceDialectBits::decode(flags()));
+}
+
+// static
+int CallSiteInfo::SourceDialectFlags(SourceDialect source_dialect) {
+  return SourceDialectBits::encode(static_cast<uint32_t>(source_dialect));
 }
 
 bool CallSiteInfo::IsNative() const {
@@ -679,6 +693,23 @@ bool StringEndsWithMethodName(Isolate* isolate, Handle<String> subject,
   return true;
 }
 
+// Returns the function of |frame|, unless it is a Wasm function.
+MaybeHandle<JSFunction> FrameFunction(Isolate* isolate,
+                                      Handle<CallSiteInfo> frame) {
+  if (!frame->function().IsJSFunction()) return {};
+  return handle(JSFunction::cast(frame->function()), isolate);
+}
+
+// Returns |name|, a name in |frame| that |function| has or is found under, as
+// the code that captured |frame| spells it.
+Handle<Object> FrameName(Isolate* isolate, Handle<CallSiteInfo> frame,
+                         MaybeHandle<JSFunction> function,
+                         Handle<Object> name) {
+  SourceDialect source_dialect = frame->GetSourceDialect();
+  if (source_dialect == SourceDialect::kJsEng) return name;
+  return SourceDialectStackTraceName(isolate, function, name, source_dialect);
+}
+
 void AppendMethodCall(Isolate* isolate, Handle<CallSiteInfo> frame,
                       IncrementalStringBuilder* builder) {
   Handle<Object> type_name = CallSiteInfo::GetTypeName(frame);
@@ -686,12 +717,27 @@ void AppendMethodCall(Isolate* isolate, Handle<CallSiteInfo> frame,
   Handle<Object> function_name = CallSiteInfo::GetFunctionName(frame);
 
   Handle<Object> receiver(frame->receiver_or_instance(), isolate);
+  // The function whose name type_name is, if any.
+  MaybeHandle<JSFunction> type_function;
   if (receiver->IsJSClassConstructor()) {
     Handle<JSFunction> function = Handle<JSFunction>::cast(receiver);
     Handle<String> class_name = JSFunction::GetDebugName(function);
     if (class_name->length() != 0) {
       type_name = class_name;
+      type_function = function;
     }
+  }
+  if (frame->GetSourceDialect() != SourceDialect::kJsEng) {
+    Handle<JSReceiver> object;
+    if (type_function.is_null() &&
+        Object::ToObject(isolate, receiver).ToHandle(&object) &&
+        !object->IsJSProxy()) {
+      type_function = JSReceiver::GetConstructor(isolate, object);
+    }
+    type_name = FrameName(isolate, frame, type_function, type_name);
+    MaybeHandle<JSFunction> function = FrameFunction(isolate, frame);
+    method_name = FrameName(isolate, frame, function, method_name);
+    function_name = FrameName(isolate, frame, function, function_name);
   }
   if (IsNonEmptyString(function_name)) {
     Handle<String> function_string = Handle<String>::cast(function_name);
@@ -728,12 +774,16 @@ void AppendMethodCall(Isolate* isolate, Handle<CallSiteInfo> frame,
 
 void SerializeJSStackFrame(Isolate* isolate, Handle<CallSiteInfo> frame,
                            IncrementalStringBuilder* builder) {
-  Handle<Object> function_name = CallSiteInfo::GetFunctionName(frame);
+  Handle<Object> function_name =
+      FrameName(isolate, frame, FrameFunction(isolate, frame),
+                CallSiteInfo::GetFunctionName(frame));
   if (frame->IsAsync()) {
     builder->AppendCStringLiteral("async ");
     if (frame->IsPromiseAll() || frame->IsPromiseAny() ||
         frame->IsPromiseAllSettled()) {
-      builder->AppendCStringLiteral("Promise.");
+      builder->AppendString(Handle<String>::cast(
+          FrameName(isolate, frame, {}, isolate->factory()->Promise_string())));
+      builder->AppendCharacter('.');
       builder->AppendString(Handle<String>::cast(function_name));
       builder->AppendCStringLiteral(" (index ");
       builder->AppendInt(CallSiteInfo::GetSourcePosition(frame));

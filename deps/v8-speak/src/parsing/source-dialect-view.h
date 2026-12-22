@@ -380,6 +380,15 @@ V8_EXPORT_PRIVATE MaybeHandle<FixedArray> SourceDialectKeyNames(
 V8_EXPORT_PRIVATE Handle<Object> SourceDialectFunctionName(
     Isolate* isolate, Handle<JSFunction> function, Handle<Object> name);
 
+// Returns |name|, a name in a stack trace, as |source_dialect| spells it: the
+// name of |function| or a key that |function| is found under, or, without
+// |function|, the name of a builtin's type. The name shows as the spelling of
+// a canonical name where SourceDialectFunctionName would show the name of
+// |function| so, and otherwise as it is.
+V8_EXPORT_PRIVATE Handle<Object> SourceDialectStackTraceName(
+    Isolate* isolate, MaybeHandle<JSFunction> function, Handle<Object> name,
+    SourceDialect source_dialect);
+
 // Returns the source dialect of the script of |function|, or of the target
 // of a bound function. Returns js-eng for other callables, functions that are
 // not user JavaScript, and while the JsEngOnly protector is intact.

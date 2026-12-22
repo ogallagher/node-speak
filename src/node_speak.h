@@ -88,6 +88,22 @@ void GetDefaultSourceDialect(const v8::FunctionCallbackInfo<v8::Value>& args);
 // values in it; see v8::Isolate::GetCallerSourceDialect().
 void GetCallerSourceDialect(const v8::FunctionCallbackInfo<v8::Value>& args);
 
+// getStackTraceSourceDialect(error), in the util binding: the dialect of the
+// code that captured the stack trace of |error| ('js-spa'), while the stack is
+// being formatted. V8 shows the names of builtins in its call sites in this
+// dialect; node-speak shows the name of a builtin error before them in it too.
+// See v8::Exception::GetStackTraceSourceDialect().
+void GetStackTraceSourceDialect(
+    const v8::FunctionCallbackInfo<v8::Value>& args);
+
+// hasCanonicalName(value), in the util binding: whether |value| is a function,
+// or a function bound to one, that a builtin or node-speak's own JavaScript
+// defines, whose names are canonical. V8 shows such a function's native name
+// in the spelling of the code that reads it, but a name that the function's
+// code sets as a string as stored, as node-speak's console does for its
+// methods; util.inspect shows those in the reader's spelling.
+void HasCanonicalName(const v8::FunctionCallbackInfo<v8::Value>& args);
+
 // Returns |property| with a custom key (see getOwnKeysAsStored) as its name,
 // and other keys as they are. For objects keyed by strings outside V8, such
 // as process.env: js-spa process.env.value reads the variable value, though

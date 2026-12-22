@@ -241,7 +241,58 @@ MaybeHandle<JSArray> GetStackFrames(Isolate* isolate,
   return isolate->factory()->NewJSArrayWithElements(sites);
 }
 
+// Returns the source dialect that |call_site_infos|, a stack trace, records.
+SourceDialect StackTraceSourceDialect(Object call_site_infos) {
+  if (!call_site_infos.IsFixedArray()) return SourceDialect::kJsEng;
+  FixedArray infos = FixedArray::cast(call_site_infos);
+  if (infos.length() == 0 || !infos.get(0).IsCallSiteInfo()) {
+    return SourceDialect::kJsEng;
+  }
+  return CallSiteInfo::cast(infos.get(0)).GetSourceDialect();
+}
+
+// Returns |error_string|, which ErrorUtils::ToString made of |error|, with the
+// name of a builtin error at its start as |source_dialect| spells it: ErrorTipo
+// for TypeError in js-spa.
+Handle<String> ShowErrorName(Isolate* isolate, Handle<Object> error,
+                             Handle<String> error_string,
+                             SourceDialect source_dialect) {
+  if (source_dialect == SourceDialect::kJsEng || !error->IsJSReceiver()) {
+    return error_string;
+  }
+  Handle<JSReceiver> receiver = Handle<JSReceiver>::cast(error);
+  Handle<NativeContext> context;
+  if (!receiver->GetCreationContext().ToHandle(&context)) return error_string;
+  LookupIterator it(isolate, receiver, isolate->factory()->name_string(),
+                    LookupIterator::PROTOTYPE_CHAIN_SKIP_INTERCEPTOR);
+  if (it.state() != LookupIterator::DATA) return error_string;
+  Handle<Object> name = it.GetDataValue();
+  if (!name->IsString() ||
+      !SourceDialectIsBuiltinObject(context->source_dialect_builtin_objects(),
+                                    *it.GetHolder<JSReceiver>())) {
+    return error_string;
+  }
+  Handle<String> name_string = Handle<String>::cast(name);
+  Handle<Object> spelling =
+      SourceDialectStackTraceName(isolate, {}, name, source_dialect);
+  int length = name_string->length();
+  if (spelling.is_identical_to(name) || error_string->length() < length ||
+      !String::Equals(
+          isolate, name_string,
+          isolate->factory()->NewProperSubString(error_string, 0, length)) ||
+      (error_string->length() > length &&
+       error_string->Get(length, isolate) != ':')) {
+    return error_string;
+  }
+  return isolate->factory()
+      ->NewConsString(Handle<String>::cast(spelling),
+                      isolate->factory()->NewProperSubString(
+                          error_string, length, error_string->length()))
+      .ToHandleChecked();
+}
+
 MaybeHandle<Object> AppendErrorString(Isolate* isolate, Handle<Object> error,
+                                      SourceDialect source_dialect,
                                       IncrementalStringBuilder* builder) {
   MaybeHandle<String> err_str =
       ErrorUtils::ToString(isolate, Handle<Object>::cast(error));
@@ -269,7 +320,8 @@ MaybeHandle<Object> AppendErrorString(Isolate* isolate, Handle<Object> error,
       builder->AppendCharacter('>');
     }
   } else {
-    builder->AppendString(err_str.ToHandleChecked());
+    builder->AppendString(ShowErrorName(
+        isolate, error, err_str.ToHandleChecked(), source_dialect));
   }
 
   return error;
@@ -372,8 +424,11 @@ MaybeHandle<Object> ErrorUtils::FormatStackTrace(Isolate* isolate,
   // Otherwise, run our internal formatting logic.
   IncrementalStringBuilder builder(isolate);
 
-  RETURN_ON_EXCEPTION(isolate, AppendErrorString(isolate, error, &builder),
-                      Object);
+  RETURN_ON_EXCEPTION(
+      isolate,
+      AppendErrorString(isolate, error, StackTraceSourceDialect(*elems),
+                        &builder),
+      Object);
 
   for (int i = 0; i < elems->length(); ++i) {
     builder.AppendCStringLiteral("\n    at ");
@@ -1049,6 +1104,20 @@ MaybeHandle<Object> ErrorUtils::GetFormattedStack(
   }
 
   return error_stack;
+}
+
+// static
+SourceDialect ErrorUtils::GetStackTraceSourceDialect(Isolate* isolate,
+                                                     Handle<Object> error) {
+  if (!error->IsJSObject()) return SourceDialect::kJsEng;
+  Handle<Object> error_stack =
+      JSReceiver::GetDataProperty(isolate, Handle<JSObject>::cast(error),
+                                  isolate->factory()->error_stack_symbol());
+  if (error_stack->IsErrorStackData()) {
+    return StackTraceSourceDialect(ErrorStackData::cast(*error_stack)
+                                       .call_site_infos_or_formatted_stack());
+  }
+  return StackTraceSourceDialect(*error_stack);
 }
 
 // static

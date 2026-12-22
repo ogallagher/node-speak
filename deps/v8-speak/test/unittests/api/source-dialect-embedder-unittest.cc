@@ -1,6 +1,7 @@
 // Tests where an embedder's vocabulary (v8::V8::SetEmbedderIdentifiers) is
 // core besides on marked objects: imports from marked modules, options
-// objects, wrapper parameters, and the names of the embedder's functions.
+// objects, wrapper parameters, and the names of the embedder's functions,
+// in stack traces too.
 
 #include <map>
 #include <string>
@@ -560,6 +561,112 @@ TEST_F(SourceDialectEmbedderTest, CallerSourceDialect) {
 
   // Without JavaScript on the stack.
   EXPECT_EQ(std::string(kEng), v8_isolate()->GetCallerSourceDialect());
+}
+
+TEST_F(SourceDialectEmbedderTest, StackTraceNames) {
+  // Runs |source|, which throws, and returns the stack of what it throws, as
+  // |reader| code first reads it.
+  auto stack_of = [&](const char* dialect, const char* source,
+                      const char* reader = kEng) {
+    TryCatch try_catch(v8_isolate());
+    ScriptOrigin origin = Origin("script.js", dialect, Owner::kUser);
+    ScriptCompiler::Source script_source(Str(source), origin);
+    Local<Script> script =
+        ScriptCompiler::Compile(context(), &script_source).ToLocalChecked();
+    EXPECT_TRUE(script->Run(context()).IsEmpty());
+    SetGlobalProperty("error", try_catch.Exception());
+    return Run(reader,
+               std::string(reader) == kSpa ? "error.pila" : "error.stack");
+  };
+  auto starts_with = [](const std::string& text, const char* prefix) {
+    return text.rfind(prefix, 0) == 0;
+  };
+  auto has = [](const std::string& text, const char* part) {
+    return text.find(part) != std::string::npos;
+  };
+
+  // Builtins show in the spelling of the code that captured the stack,
+  // whichever code reads it.
+  const char* spa_map =
+      "[1].mapea(función f() { lanza nuevo ErrorTipo('mal'); });";
+  for (const char* reader : {kEng, kSpa}) {
+    std::string stack = stack_of(kSpa, spa_map, reader);
+    EXPECT_TRUE(starts_with(stack, "ErrorTipo: mal\n    at f (")) << stack;
+    EXPECT_TRUE(has(stack, "\n    at Arreglo.mapea (<anonymous>)\n")) << stack;
+    stack = stack_of(
+        kEng, "[1].map(function f() { throw new TypeError('bad'); });", reader);
+    EXPECT_TRUE(starts_with(stack, "TypeError: bad\n    at f (")) << stack;
+    EXPECT_TRUE(has(stack, "\n    at Array.map (<anonymous>)\n")) << stack;
+  }
+
+  // Types of builtin objects.
+  std::string stack =
+      stack_of(kSpa, "({ m() { lanza nuevo Error('x'); } }).m();");
+  EXPECT_TRUE(has(stack, "\n    at Objeto.m (")) << stack;
+
+  // The names of user functions and classes are as written, even where they
+  // are canonical names.
+  stack = stack_of(kSpa,
+                   "clase Map { mapea() { lanza nuevo Error('x'); } } "
+                   "nuevo Map().mapea();");
+  EXPECT_TRUE(has(stack, "\n    at Map.mapea (")) << stack;
+  stack = stack_of(kSpa, "función map() { lanza nuevo Error('x'); } map();");
+  EXPECT_TRUE(has(stack, "\n    at map (")) << stack;
+
+  // The embedder's functions show like builtins. An error that the embedder
+  // creates has the spelling of the code that called it.
+  Run(kEng,
+      "function readFile(f) { return f(); } "
+      "function fail() { throw new Error('x'); }",
+      Owner::kEmbedder);
+  Run(kEng, "var leeArchivo = readFile, falla = fail;");
+  stack = stack_of(kSpa, "leeArchivo(() => falla());");
+  EXPECT_TRUE(starts_with(stack, "Error: x\n    at fail (")) << stack;
+  EXPECT_TRUE(has(stack, "\n    at leeArchivo (")) << stack;
+  Run(kEng, "function readFile(f) { return f(); }");
+  Run(kEng, "leeArchivo = readFile;");
+  stack = stack_of(kSpa, "leeArchivo(() => falla());");
+  EXPECT_TRUE(has(stack, "\n    at readFile (")) << stack;
+
+  // The name of a builtin error, inherited or not, and not one that user code
+  // sets.
+  stack = stack_of(kSpa,
+                   "clase MiError extiende ErrorTipo {} "
+                   "lanza nuevo MiError('x');");
+  EXPECT_TRUE(starts_with(stack, "ErrorTipo: x\n")) << stack;
+  stack = stack_of(
+      kSpa, "const e = nuevo Error('x'); e.nombre = 'TypeError'; lanza e;");
+  EXPECT_TRUE(starts_with(stack, "TypeError: x\n")) << stack;
+
+  // A callback that formats stacks gets the dialect, and call sites that show
+  // as the stack does.
+  v8_isolate()->SetPrepareStackTraceCallback(
+      [](Local<Context> context, Local<Value> error,
+         Local<Array> sites) -> MaybeLocal<Value> {
+        Isolate* isolate = context->GetIsolate();
+        Local<String> frames;
+        if (!sites->ToString(context).ToLocal(&frames)) return {};
+        return String::Concat(
+            isolate,
+            String::NewFromUtf8(isolate,
+                                Exception::GetStackTraceSourceDialect(error))
+                .ToLocalChecked(),
+            String::Concat(isolate, String::NewFromUtf8Literal(isolate, " "),
+                           frames));
+      });
+  stack = stack_of(kSpa, spa_map);
+  EXPECT_TRUE(starts_with(stack, "js-spa f (")) << stack;
+  EXPECT_TRUE(has(stack, ",Arreglo.mapea (<anonymous>),")) << stack;
+  stack = stack_of(kEng, "[1].map(function f() { throw new Error('x'); });");
+  EXPECT_TRUE(starts_with(stack, "js-eng f (")) << stack;
+  // Not once the stack is formatted, nor without call sites.
+  EXPECT_EQ(
+      std::string(kEng),
+      Exception::GetStackTraceSourceDialect(
+          context()->Global()->Get(context(), Str("error")).ToLocalChecked()));
+  EXPECT_EQ(std::string(kEng), Exception::GetStackTraceSourceDialect(Str("x")));
+  Run(kEng, "Error.stackTraceLimit = 0;");
+  EXPECT_EQ("js-eng ", stack_of(kSpa, spa_map));
 }
 
 TEST_F(SourceDialectEmbedderTest, WrapperParameters) {
