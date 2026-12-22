@@ -14,4 +14,5 @@ consola.reg(requiere('util').inspecciona({ valor: 1 }));
 consola.reg(nuevo ErrorTipo('mal'));
 consola.reg(consola);
 consola.reg(consola.reg);
-consola.reg(consola.reg.nombre, nuevo consola.Console(proceso.salidaEst).advierte.nombre);
+consola.reg(consola.reg.nombre, nuevo consola.Consola(proceso.salidaEst).advierte.nombre,
+            consola.Consola.nombre, requiere('console').Consola === consola.Consola);

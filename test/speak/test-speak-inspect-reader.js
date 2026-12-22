@@ -30,8 +30,10 @@ spawnSyncAndAssert(process.execPath, [fixtures.path('speak', 'lector.js')], {
     // the reader's spelling too.
     assert.match(output, /^Objeto \[consola\] \{$/m);
     assert.match(output, /^ {2}reg: \[Function: reg\],$/m);
+    // The Console class of the console is a core identifier.
+    assert.match(output, /^ {2}Consola: \[Function: Consola\],?$/m);
     assert.strictEqual(lines.at(-3), '[Function: reg]');
-    assert.strictEqual(lines.at(-2), 'reg advierte');
+    assert.strictEqual(lines.at(-2), 'reg advierte Consola true');
   },
   stderr: '',
 });
@@ -43,6 +45,8 @@ assert.strictEqual(util.inspect({ 'tamaño': 1 }), "{ 'tamaño': 1 }");
 assert.strictEqual(util.inspect(console.log), '[Function: log]');
 assert.strictEqual(console.log.name, 'log');
 assert.strictEqual(new console.Console(process.stdout).warn.name, 'warn');
+assert.strictEqual(console.Console.name, 'Console');
+assert.strictEqual(require('console').Console, console.Console);
 assert.deepStrictEqual(Object.getOwnPropertyDescriptor(console.log, 'name'), {
   value: 'log',
   writable: false,

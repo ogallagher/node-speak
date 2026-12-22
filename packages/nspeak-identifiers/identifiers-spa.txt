@@ -80,6 +80,7 @@ clonaEstructurado, structuredClone
 Agente, Agent
 ProcesoHijo, ChildProcess
 SolicitudCliente, ClientRequest
+Consola, Console
 Dir, Dir
 EntradaDir, Dirent
 Dúplex, Duplex

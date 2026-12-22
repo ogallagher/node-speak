@@ -78,6 +78,7 @@ structuredClone, structuredClone
 Agent, Agent
 ChildProcess, ChildProcess
 ClientRequest, ClientRequest
+Console, Console
 Dir, Dir
 Dirent, Dirent
 Duplex, Duplex

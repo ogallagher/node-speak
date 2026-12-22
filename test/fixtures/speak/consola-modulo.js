@@ -1,10 +1,10 @@
 //# sourceDialect=js-spa
 // Uses consoles that a js-eng test passes in or inspects.
 
-const { Console } = requiere('console');
+const { Consola } = requiere('console');
 
 // The class member `reg` overrides `log`.
-clase Grito extiende Console {
+clase Grito extiende Consola {
   reg(texto) {
     super.reg(`¡${texto}!`);
   }

@@ -77,6 +77,7 @@ constexpr v8::EmbedderIdentifiers::Identifier kIdentifiers[] = {
     {"Agent", v8::EmbedderIdentifiers::kProperty},
     {"ChildProcess", v8::EmbedderIdentifiers::kProperty},
     {"ClientRequest", v8::EmbedderIdentifiers::kProperty},
+    {"Console", v8::EmbedderIdentifiers::kProperty},
     {"Dir", v8::EmbedderIdentifiers::kProperty},
     {"Dirent", v8::EmbedderIdentifiers::kProperty},
     {"Duplex", v8::EmbedderIdentifiers::kProperty},
@@ -651,6 +652,7 @@ constexpr const char* kJsSpaSpellings[] = {
     "Agente",
     "ProcesoHijo",
     "SolicitudCliente",
+    "Consola",
     "Dir",
     "EntradaDir",
     "D\303\272plex",
@@ -1155,7 +1157,7 @@ constexpr v8::EmbedderIdentifiers::Dialect kDialects[] = {
 };
 
 constexpr v8::EmbedderIdentifiers kEmbedderIdentifiers = {
-    kIdentifiers, 565,
+    kIdentifiers, 566,
     kDialects, 1,
     kBuiltinIdentifiers, 3};
 
