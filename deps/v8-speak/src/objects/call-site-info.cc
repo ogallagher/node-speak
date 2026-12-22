@@ -6,6 +6,8 @@
 
 #include "src/base/strings.h"
 #include "src/objects/call-site-info-inl.h"
+#include "src/objects/lookup-inl.h"
+#include "src/objects/prototype-inl.h"
 #include "src/objects/shared-function-info.h"
 #include "src/parsing/source-dialect-view.h"
 #include "src/parsing/source-dialect.h"
@@ -710,6 +712,49 @@ Handle<Object> FrameName(Isolate* isolate, Handle<CallSiteInfo> frame,
   return SourceDialectStackTraceName(isolate, function, name, source_dialect);
 }
 
+// Returns whether the type name of |object|, which no constructor names (see
+// JSReceiver::GetConstructor), is a canonical name: the @@toStringTag of a
+// builtin object or of an object that the embedder marked as core, or V8's
+// name of the object's class. A tag that other code sets is as written.
+bool HasCanonicalTypeName(Isolate* isolate, Handle<JSReceiver> object) {
+  for (PrototypeIterator it(isolate, object, kStartAtReceiver); !it.IsAtEnd();
+       it.AdvanceIgnoringProxies()) {
+    Handle<JSReceiver> current = PrototypeIterator::GetCurrent<JSReceiver>(it);
+    LookupIterator tag(isolate, object,
+                       isolate->factory()->to_string_tag_symbol(), current,
+                       LookupIterator::OWN_SKIP_INTERCEPTOR);
+    if (JSReceiver::GetDataProperty(&tag,
+                                    AllocationPolicy::kAllocationDisallowed)
+            ->IsString()) {
+      return SourceDialectIsCoreObject(isolate, current);
+    }
+  }
+  return true;
+}
+
+// Returns |type_name|, the name of the type of the receiver of |frame|, as the
+// code that captured |frame| spells it. |type_function| is the class whose
+// name |type_name| is, if the receiver is a class; otherwise the name is the
+// receiver's constructor name (see JSReceiver::GetConstructorName).
+Handle<Object> FrameTypeName(Isolate* isolate, Handle<CallSiteInfo> frame,
+                             MaybeHandle<JSFunction> type_function,
+                             Handle<Object> type_name) {
+  SourceDialect source_dialect = frame->GetSourceDialect();
+  if (source_dialect == SourceDialect::kJsEng) return type_name;
+  Handle<JSReceiver> object;
+  if (type_function.is_null() &&
+      Object::ToObject(isolate, handle(frame->receiver_or_instance(), isolate))
+          .ToHandle(&object) &&
+      !object->IsJSProxy()) {
+    type_function = JSReceiver::GetConstructor(isolate, object);
+    if (type_function.is_null() && !HasCanonicalTypeName(isolate, object)) {
+      return type_name;
+    }
+  }
+  return SourceDialectStackTraceName(isolate, type_function, type_name,
+                                     source_dialect);
+}
+
 void AppendMethodCall(Isolate* isolate, Handle<CallSiteInfo> frame,
                       IncrementalStringBuilder* builder) {
   Handle<Object> type_name = CallSiteInfo::GetTypeName(frame);
@@ -728,13 +773,7 @@ void AppendMethodCall(Isolate* isolate, Handle<CallSiteInfo> frame,
     }
   }
   if (frame->GetSourceDialect() != SourceDialect::kJsEng) {
-    Handle<JSReceiver> object;
-    if (type_function.is_null() &&
-        Object::ToObject(isolate, receiver).ToHandle(&object) &&
-        !object->IsJSProxy()) {
-      type_function = JSReceiver::GetConstructor(isolate, object);
-    }
-    type_name = FrameName(isolate, frame, type_function, type_name);
+    type_name = FrameTypeName(isolate, frame, type_function, type_name);
     MaybeHandle<JSFunction> function = FrameFunction(isolate, frame);
     method_name = FrameName(isolate, frame, function, method_name);
     function_name = FrameName(isolate, frame, function, function_name);
@@ -870,6 +909,30 @@ MaybeHandle<String> SerializeCallSiteInfo(Isolate* isolate,
   IncrementalStringBuilder builder(isolate);
   SerializeCallSiteInfo(isolate, frame, &builder);
   return builder.Finish();
+}
+
+// static
+Handle<Object> CallSiteInfo::GetFunctionNameInSourceDialect(
+    Handle<CallSiteInfo> info) {
+  Isolate* isolate = info->GetIsolate();
+  return FrameName(isolate, info, FrameFunction(isolate, info),
+                   GetFunctionName(info));
+}
+
+// static
+Handle<Object> CallSiteInfo::GetMethodNameInSourceDialect(
+    Handle<CallSiteInfo> info) {
+  Isolate* isolate = info->GetIsolate();
+  return FrameName(isolate, info, FrameFunction(isolate, info),
+                   GetMethodName(info));
+}
+
+// static
+Handle<Object> CallSiteInfo::GetTypeNameInSourceDialect(
+    Handle<CallSiteInfo> info) {
+  Handle<Object> type_name = GetTypeName(info);
+  if (!info->IsMethodCall()) return type_name;
+  return FrameTypeName(info->GetIsolate(), info, {}, type_name);
 }
 
 }  // namespace internal

@@ -7,6 +7,8 @@
 #include "v8.h"
 
 namespace node {
+class ExternalReferenceRegistry;
+
 namespace speak {
 
 // node-speak's own JavaScript (the lib/ builtins, and sources it generates
@@ -100,9 +102,19 @@ void GetStackTraceSourceDialect(
 // or a function bound to one, that a builtin or node-speak's own JavaScript
 // defines, whose names are canonical. V8 shows such a function's native name
 // in the spelling of the code that reads it, but a name that the function's
-// code sets as a string as stored, as node-speak's console does for its
-// methods; util.inspect shows those in the reader's spelling.
+// code sets as a string as stored; util.inspect shows those in the reader's
+// spelling.
 void HasCanonicalName(const v8::FunctionCallbackInfo<v8::Value>& args);
+
+// defineCanonicalName(fn, name), in the util binding: gives |fn| the name
+// |name|, a canonical name, as a native data property that shows in the
+// spelling of the code that reads it, as V8 shows the names of builtins: so
+// the methods of node-speak's console, which are bound functions, are named
+// reg in js-spa, though bind names them 'bound log'. The property is
+// read-only, not enumerable and configurable, like one that
+// Object.defineProperty(fn, 'name', { value: name }) redefines.
+void DefineCanonicalName(const v8::FunctionCallbackInfo<v8::Value>& args);
+void RegisterCanonicalNameReferences(ExternalReferenceRegistry* registry);
 
 // Returns |property| with a custom key (see getOwnKeysAsStored) as its name,
 // and other keys as they are. For objects keyed by strings outside V8, such

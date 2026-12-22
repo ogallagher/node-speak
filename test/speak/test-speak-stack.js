@@ -9,6 +9,7 @@
 require('../common');
 const assert = require('assert');
 const util = require('util');
+const vm = require('vm');
 const fixtures = require('../common/fixtures');
 const {
   spawnSyncAndAssert,
@@ -36,6 +37,28 @@ assert.match(nodo, /\n {4}at Función\.reserva \(node:buffer:/);
 // code sets.
 assert.match(pila.heredado().stack, /^ErrorTipo: heredado\n/);
 assert.match(pila.nombrePropio().stack, /^TypeError: propio\n/);
+
+// A tag of a builtin object is a canonical name, but not one that user code
+// sets.
+assert.match(pila.json().stack, /\n {4}at JSON\.materializa \(<anonymous>\)\n/);
+assert.match(pila.etiqueta().stack, /\n {4}at Array\.m \(/);
+
+// A stack without frames.
+assert.strictEqual(pila.sinMarcos().stack, 'ErrorTipo: mal');
+
+// The builtin error classes of other realms.
+assert.match(pila.lanzaCon(vm.runInNewContext('TypeError')).stack,
+             /^ErrorTipo: reino\n/);
+
+// The getters of call sites return the names as the stack shows them.
+Error.prepareStackTrace = (err, sites) => sites.map((site) =>
+  `${site.getTypeName()}|${site.getFunctionName()}|${site.getMethodName()}`);
+try {
+  assert(pila.mapea().stack.includes('Arreglo|mapea|mapea'));
+  assert(pila.etiqueta().stack.includes('Array|m|m'));
+} finally {
+  delete Error.prepareStackTrace;
+}
 
 // js-eng code's errors keep canonical names.
 let eng;

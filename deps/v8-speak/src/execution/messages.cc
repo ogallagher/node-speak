@@ -241,13 +241,34 @@ MaybeHandle<JSArray> GetStackFrames(Isolate* isolate,
   return isolate->factory()->NewJSArrayWithElements(sites);
 }
 
-// Returns the source dialect that |call_site_infos|, a stack trace, records.
-SourceDialect StackTraceSourceDialect(Object call_site_infos) {
+// Returns the private symbol under which an error whose stack trace has no
+// call sites records the source dialect of the code that captured it (see
+// ErrorUtils::SetEmptyStackTraceSourceDialect). A symbol of the table of
+// v8::Private::ForApi, under a name that embedders do not use, rather than a
+// root: few errors need it.
+Handle<Symbol> EmptyStackTraceSourceDialectSymbol(Isolate* isolate) {
+  return isolate->SymbolFor(
+      RootIndex::kApiPrivateSymbolTable,
+      isolate->factory()->InternalizeUtf8String(
+          "v8-speak: source dialect of an empty stack trace"),
+      true);
+}
+
+// Returns the source dialect that |call_site_infos|, the stack trace of
+// |error|, records.
+SourceDialect StackTraceSourceDialect(Isolate* isolate, Handle<Object> error,
+                                      Object call_site_infos) {
   if (!call_site_infos.IsFixedArray()) return SourceDialect::kJsEng;
   FixedArray infos = FixedArray::cast(call_site_infos);
-  if (infos.length() == 0 || !infos.get(0).IsCallSiteInfo()) {
-    return SourceDialect::kJsEng;
+  if (infos.length() == 0) {
+    if (!error->IsJSReceiver()) return SourceDialect::kJsEng;
+    Object source_dialect = *JSReceiver::GetDataProperty(
+        isolate, Handle<JSReceiver>::cast(error),
+        EmptyStackTraceSourceDialectSymbol(isolate));
+    if (!source_dialect.IsSmi()) return SourceDialect::kJsEng;
+    return static_cast<SourceDialect>(Smi::ToInt(source_dialect));
   }
+  if (!infos.get(0).IsCallSiteInfo()) return SourceDialect::kJsEng;
   return CallSiteInfo::cast(infos.get(0)).GetSourceDialect();
 }
 
@@ -426,7 +447,8 @@ MaybeHandle<Object> ErrorUtils::FormatStackTrace(Isolate* isolate,
 
   RETURN_ON_EXCEPTION(
       isolate,
-      AppendErrorString(isolate, error, StackTraceSourceDialect(*elems),
+      AppendErrorString(isolate, error,
+                        StackTraceSourceDialect(isolate, error, *elems),
                         &builder),
       Object);
 
@@ -1114,10 +1136,33 @@ SourceDialect ErrorUtils::GetStackTraceSourceDialect(Isolate* isolate,
       JSReceiver::GetDataProperty(isolate, Handle<JSObject>::cast(error),
                                   isolate->factory()->error_stack_symbol());
   if (error_stack->IsErrorStackData()) {
-    return StackTraceSourceDialect(ErrorStackData::cast(*error_stack)
+    return StackTraceSourceDialect(isolate, error,
+                                   ErrorStackData::cast(*error_stack)
                                        .call_site_infos_or_formatted_stack());
   }
-  return StackTraceSourceDialect(*error_stack);
+  return StackTraceSourceDialect(isolate, error, *error_stack);
+}
+
+// static
+MaybeHandle<Object> ErrorUtils::SetEmptyStackTraceSourceDialect(
+    Isolate* isolate, Handle<JSObject> error, SourceDialect source_dialect) {
+  Handle<Symbol> symbol = EmptyStackTraceSourceDialectSymbol(isolate);
+  // An error that js-eng code captures again needs the record only if it has
+  // one from before.
+  if (source_dialect == SourceDialect::kJsEng &&
+      JSReceiver::GetDataProperty(isolate, error, symbol)
+          ->IsUndefined(isolate)) {
+    return error;
+  }
+  // Shared objects take no private symbols: their stack traces show in js-eng.
+  RETURN_ON_EXCEPTION(
+      isolate,
+      Object::SetProperty(
+          isolate, error, symbol,
+          handle(Smi::FromInt(static_cast<int>(source_dialect)), isolate),
+          StoreOrigin::kMaybeKeyed, Just(ShouldThrow::kDontThrow)),
+      Object);
+  return error;
 }
 
 // static

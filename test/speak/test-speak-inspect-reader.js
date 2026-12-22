@@ -26,10 +26,12 @@ spawnSyncAndAssert(process.execPath, [fixtures.path('speak', 'lector.js')], {
     ]);
     assert.match(lines[8], /^ErrorTipo: mal$/);
     assert.match(lines[9], /^ {4}at /);
-    // The methods of the console have names that Node sets as strings.
+    // The methods of the console, which are bound functions, have names in
+    // the reader's spelling too.
     assert.match(output, /^Objeto \[consola\] \{$/m);
     assert.match(output, /^ {2}reg: \[Function: reg\],$/m);
-    assert.strictEqual(lines.at(-2), '[Function: reg]');
+    assert.strictEqual(lines.at(-3), '[Function: reg]');
+    assert.strictEqual(lines.at(-2), 'reg advierte');
   },
   stderr: '',
 });
@@ -39,6 +41,14 @@ assert.strictEqual(util.inspect(new Map([[1, 2]])), 'Map(1) { 1 => 2 }');
 assert.strictEqual(util.inspect(Array.from), '[Function: from]');
 assert.strictEqual(util.inspect({ 'tamaño': 1 }), "{ 'tamaño': 1 }");
 assert.strictEqual(util.inspect(console.log), '[Function: log]');
+assert.strictEqual(console.log.name, 'log');
+assert.strictEqual(new console.Console(process.stdout).warn.name, 'warn');
+assert.deepStrictEqual(Object.getOwnPropertyDescriptor(console.log, 'name'), {
+  value: 'log',
+  writable: false,
+  enumerable: false,
+  configurable: true,
+});
 // A class in js-spa is a class to every reader.
 assert.strictEqual(
   util.inspect(require(fixtures.path('speak', 'clase.js'))),

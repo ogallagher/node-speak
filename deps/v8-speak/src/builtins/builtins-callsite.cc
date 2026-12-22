@@ -99,7 +99,7 @@ BUILTIN(CallSitePrototypeGetFunction) {
 BUILTIN(CallSitePrototypeGetFunctionName) {
   HandleScope scope(isolate);
   CHECK_CALLSITE(frame, "getFunctionName");
-  return *CallSiteInfo::GetFunctionName(frame);
+  return *CallSiteInfo::GetFunctionNameInSourceDialect(frame);
 }
 
 BUILTIN(CallSitePrototypeGetLineNumber) {
@@ -111,7 +111,7 @@ BUILTIN(CallSitePrototypeGetLineNumber) {
 BUILTIN(CallSitePrototypeGetMethodName) {
   HandleScope scope(isolate);
   CHECK_CALLSITE(frame, "getMethodName");
-  return *CallSiteInfo::GetMethodName(frame);
+  return *CallSiteInfo::GetMethodNameInSourceDialect(frame);
 }
 
 BUILTIN(CallSitePrototypeGetPosition) {
@@ -172,7 +172,7 @@ BUILTIN(CallSitePrototypeGetThis) {
 BUILTIN(CallSitePrototypeGetTypeName) {
   HandleScope scope(isolate);
   CHECK_CALLSITE(frame, "getTypeName");
-  return *CallSiteInfo::GetTypeName(frame);
+  return *CallSiteInfo::GetTypeNameInSourceDialect(frame);
 }
 
 BUILTIN(CallSitePrototypeIsAsync) {

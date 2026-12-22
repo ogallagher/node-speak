@@ -355,6 +355,18 @@ bool IsMarkedCore(Isolate* isolate, Handle<JSReceiver> holder) {
   return marker.state() == LookupIterator::DATA;
 }
 
+}  // namespace
+
+bool SourceDialectIsCoreObject(Isolate* isolate, Handle<JSReceiver> object) {
+  if (IsMarkedCore(isolate, object)) return true;
+  Handle<NativeContext> context;
+  return object->GetCreationContext().ToHandle(&context) &&
+         SourceDialectIsBuiltinObject(context->source_dialect_builtin_objects(),
+                                      *object);
+}
+
+namespace {
+
 // Returns whether a receiver's resolution can be cached for its map: the map
 // determines its own properties, and changes to its prototype chain
 // invalidate the chain's validity cell.

@@ -281,6 +281,12 @@ V8_EXPORT_PRIVATE Handle<FixedArray> SourceDialectNewBuiltinObjects(
 V8_EXPORT_PRIVATE bool SourceDialectIsBuiltinObject(Object table,
                                                     JSReceiver object);
 
+// Returns whether |object| is a builtin object of its realm (see
+// SourceDialectIsBuiltinObject) or an object that the embedder marked as core
+// (see SourceDialectMarkCore).
+V8_EXPORT_PRIVATE bool SourceDialectIsCoreObject(Isolate* isolate,
+                                                 Handle<JSReceiver> object);
+
 // Returns the property key that |key|, written in |source_dialect| code at a
 // property site whose meaning depends on |receiver|, stands for. A vocabulary
 // word stands for its core identifier where the core identifier's canonical

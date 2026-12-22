@@ -120,10 +120,15 @@ class ErrorUtils : public AllStatic {
 
   // Returns the source dialect of the code that captured the stack trace of
   // |error| (see CallSiteInfo::GetSourceDialect), while the stack trace is not
-  // yet formatted. Returns js-eng otherwise, and for a stack trace without
-  // call sites.
+  // yet formatted. Returns js-eng otherwise.
   V8_EXPORT_PRIVATE static SourceDialect GetStackTraceSourceDialect(
       Isolate* isolate, Handle<Object> error);
+
+  // Records |source_dialect|, the source dialect of the code that captured the
+  // stack trace of |error|, which has no call sites to record it. Returns
+  // |error|, or nothing if an exception is pending.
+  static MaybeHandle<Object> SetEmptyStackTraceSourceDialect(
+      Isolate* isolate, Handle<JSObject> error, SourceDialect source_dialect);
 };
 
 class MessageFormatter {

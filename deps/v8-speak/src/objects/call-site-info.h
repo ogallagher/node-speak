@@ -88,6 +88,13 @@ class CallSiteInfo : public TorqueGeneratedCallSiteInfo<CallSiteInfo, Struct> {
   static Handle<Object> GetMethodName(Handle<CallSiteInfo> info);
   static Handle<String> GetScriptHash(Handle<CallSiteInfo> info);
   static Handle<Object> GetTypeName(Handle<CallSiteInfo> info);
+  // The names above as the code that captured the stack trace spells them
+  // (see GetSourceDialect), as the serialized call site shows them: what the
+  // getters of CallSite objects return.
+  static Handle<Object> GetFunctionNameInSourceDialect(
+      Handle<CallSiteInfo> info);
+  static Handle<Object> GetMethodNameInSourceDialect(Handle<CallSiteInfo> info);
+  static Handle<Object> GetTypeNameInSourceDialect(Handle<CallSiteInfo> info);
 
 #if V8_ENABLE_WEBASSEMBLY
   // These methods are only valid for Wasm and asm.js Wasm frames.

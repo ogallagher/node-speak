@@ -1226,7 +1226,16 @@ MaybeHandle<JSObject> Isolate::CaptureAndSetErrorStack(
         limit = stack_trace_for_uncaught_exceptions_frame_limit_;
       }
     }
-    error_stack = CaptureSimpleStackTrace(this, limit, mode, caller);
+    Handle<FixedArray> call_site_infos =
+        CaptureSimpleStackTrace(this, limit, mode, caller);
+    if (call_site_infos->length() == 0) {
+      RETURN_ON_EXCEPTION(
+          this,
+          ErrorUtils::SetEmptyStackTraceSourceDialect(
+              this, error_object, SourceDialectOfEmbedderCaller(this)),
+          JSObject);
+    }
+    error_stack = call_site_infos;
   }
 
   // Next is the inspector part: Depending on whether we got a "simple

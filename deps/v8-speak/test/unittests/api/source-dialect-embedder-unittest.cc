@@ -638,6 +638,38 @@ TEST_F(SourceDialectEmbedderTest, StackTraceNames) {
       kSpa, "const e = nuevo Error('x'); e.nombre = 'TypeError'; lanza e;");
   EXPECT_TRUE(starts_with(stack, "TypeError: x\n")) << stack;
 
+  // The tag of a builtin object is a canonical name, and one that user code
+  // sets is as written.
+  stack = stack_of(kSpa,
+                   "JSON.materializa('[1]', función r() { "
+                   "lanza nuevo Error('x'); });");
+  EXPECT_TRUE(has(stack, "\n    at JSON.materializa (<anonymous>)\n")) << stack;
+  const char* spa_tag =
+      "{ const o = { m() { lanza nuevo Error('x'); } }; "
+      "o[Símbolo.etiquetaACadena] = 'Array'; o.m(); }";
+  stack = stack_of(kSpa, spa_tag);
+  EXPECT_TRUE(has(stack, "\n    at Array.m (")) << stack;
+
+  // Without call sites, the name of the error still shows in the spelling of
+  // the code that captured the stack.
+  Run(kEng, "Error.stackTraceLimit = 0;");
+  EXPECT_EQ("ErrorTipo: mal", stack_of(kSpa, spa_map));
+  EXPECT_EQ("TypeError: bad", stack_of(kEng, "throw new TypeError('bad');"));
+  Run(kEng, "Error.stackTraceLimit = 10;");
+
+  // The getters of call sites return the names as the stack shows them.
+  Run(kEng,
+      "Error.prepareStackTrace = (e, sites) => sites.map((s) => "
+      "[s.getTypeName(), s.getFunctionName(), s.getMethodName()].join('|'))"
+      ".join(',');");
+  stack = stack_of(kSpa, spa_map);
+  EXPECT_TRUE(has(stack, ",Arreglo|mapea|mapea,")) << stack;
+  stack = stack_of(kSpa, spa_tag);
+  EXPECT_TRUE(has(stack, "Array|m|m")) << stack;
+  stack = stack_of(kEng, "[1].map(function f() { throw new Error('x'); });");
+  EXPECT_TRUE(has(stack, ",Array|map|map,")) << stack;
+  Run(kEng, "delete Error.prepareStackTrace;");
+
   // A callback that formats stacks gets the dialect, and call sites that show
   // as the stack does.
   v8_isolate()->SetPrepareStackTraceCallback(
@@ -659,14 +691,16 @@ TEST_F(SourceDialectEmbedderTest, StackTraceNames) {
   EXPECT_TRUE(has(stack, ",Arreglo.mapea (<anonymous>),")) << stack;
   stack = stack_of(kEng, "[1].map(function f() { throw new Error('x'); });");
   EXPECT_TRUE(starts_with(stack, "js-eng f (")) << stack;
-  // Not once the stack is formatted, nor without call sites.
+  // Not once the stack is formatted, nor for values that are not errors.
   EXPECT_EQ(
       std::string(kEng),
       Exception::GetStackTraceSourceDialect(
           context()->Global()->Get(context(), Str("error")).ToLocalChecked()));
   EXPECT_EQ(std::string(kEng), Exception::GetStackTraceSourceDialect(Str("x")));
+  // Without call sites too.
   Run(kEng, "Error.stackTraceLimit = 0;");
-  EXPECT_EQ("js-eng ", stack_of(kSpa, spa_map));
+  EXPECT_EQ("js-spa ", stack_of(kSpa, spa_map));
+  EXPECT_EQ("js-eng ", stack_of(kEng, "throw new Error('x');"));
 }
 
 TEST_F(SourceDialectEmbedderTest, WrapperParameters) {

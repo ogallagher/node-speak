@@ -1,4 +1,5 @@
 #include "node_speak.h"
+#include "node_external_reference.h"
 #include "node_speak_identifiers.h"
 #include "util-inl.h"
 #include "v8-initialization.h"
@@ -15,8 +16,12 @@ using v8::FunctionCallbackInfo;
 using v8::Isolate;
 using v8::KeyConversionMode;
 using v8::Local;
+using v8::Name;
 using v8::Object;
+using v8::PropertyAttribute;
+using v8::PropertyCallbackInfo;
 using v8::PropertyFilter;
+using v8::SideEffectType;
 using v8::String;
 using v8::V8;
 using v8::Value;
@@ -178,6 +183,60 @@ void HasCanonicalName(const FunctionCallbackInfo<Value>& args) {
   args.GetReturnValue().Set(
       function->ScriptId() == v8::UnboundScript::kNoScriptId ||
       function->GetScriptOrigin().Options().IsEmbedderCore());
+}
+
+namespace {
+
+void Noop(const FunctionCallbackInfo<Value>& args) {}
+
+// The getter of a name that DefineCanonicalName defines: the native name of a
+// function of V8's API named |info.Data()|, which V8 shows in the spelling of
+// the code that reads it. The function is made on each read: functions of V8's
+// API cannot be in node-speak's startup snapshot, which has the console.
+void CanonicalNameGetter(Local<Name> property,
+                         const PropertyCallbackInfo<Value>& info) {
+  Local<Context> context = info.GetIsolate()->GetCurrentContext();
+  Local<Function> named;
+  if (!Function::New(context,
+                     Noop,
+                     Local<Value>(),
+                     0,
+                     v8::ConstructorBehavior::kThrow,
+                     SideEffectType::kHasNoSideEffect)
+           .ToLocal(&named)) {
+    return;
+  }
+  named->SetName(info.Data().As<String>());
+  Local<Value> name;
+  if (named->Get(context, property).ToLocal(&name)) {
+    info.GetReturnValue().Set(name);
+  }
+}
+
+}  // namespace
+
+void DefineCanonicalName(const FunctionCallbackInfo<Value>& args) {
+  CHECK(args[0]->IsFunction());
+  CHECK(args[1]->IsString());
+  Isolate* isolate = args.GetIsolate();
+  Local<Context> context = isolate->GetCurrentContext();
+  Local<Function> function = args[0].As<Function>();
+  Local<String> name_string = FIXED_ONE_BYTE_STRING(isolate, "name");
+  if (function->Delete(context, name_string).IsNothing()) return;
+  USE(function->SetNativeDataProperty(
+      context,
+      name_string,
+      CanonicalNameGetter,
+      nullptr,
+      args[1],
+      static_cast<PropertyAttribute>(v8::ReadOnly | v8::DontEnum),
+      SideEffectType::kHasNoSideEffect));
+}
+
+void RegisterCanonicalNameReferences(ExternalReferenceRegistry* registry) {
+  registry->Register(DefineCanonicalName);
+  registry->Register(CanonicalNameGetter);
+  registry->Register(Noop);
 }
 
 void GetOwnKeysAsStored(const FunctionCallbackInfo<Value>& args) {

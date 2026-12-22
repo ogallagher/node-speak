@@ -325,6 +325,7 @@ void RegisterExternalReferences(ExternalReferenceRegistry* registry) {
   registry->Register(speak::GetCallerSourceDialect);
   registry->Register(speak::GetStackTraceSourceDialect);
   registry->Register(speak::HasCanonicalName);
+  speak::RegisterCanonicalNameReferences(registry);
   registry->Register(speak::GetOwnKeysAsStored);
   registry->Register(speak::GetOwnPropertyDescriptorAsStored);
 }
@@ -434,6 +435,7 @@ void Initialize(Local<Object> target,
                         speak::GetStackTraceSourceDialect);
   SetMethodNoSideEffect(
       context, target, "hasCanonicalName", speak::HasCanonicalName);
+  SetMethod(context, target, "defineCanonicalName", speak::DefineCanonicalName);
   SetMethodNoSideEffect(
       context, target, "getOwnKeysAsStored", speak::GetOwnKeysAsStored);
   SetMethodNoSideEffect(context,
